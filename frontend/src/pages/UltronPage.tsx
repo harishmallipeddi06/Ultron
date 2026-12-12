@@ -4,13 +4,15 @@ import { useNavigate } from 'react-router';
 import { History, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
 import { authHeaders, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
+import { NeuralOrb } from '../lib/neuralOrb';
+import { OrbParams, resolveOrbState, splitStatusFrames, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
 
 /**
  * Ultron voice mode — a holographic HUD around a reactive core.
  * Loop: listen (browser VAD) -> transcribe -> stream reply (OmniRoute cloud
  * combo, local model as backup) -> speak sentence by sentence -> listen.
- * Rings are SVG rotated by CSS (GPU, crisp at any DPI); only the voice
- * spectrum + core glow are drawn on a small canvas.
+ * Rings are SVG rotated by CSS (GPU, crisp at any DPI); the core is the v3
+ * neural orb (WebGL, lib/neuralOrb.ts), with the classic canvas web as fallback.
  */
 
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
@@ -54,6 +56,7 @@ type Settings = {
   sensitivity: number; // 1 (noisy room) .. 5 (quiet room)
   pauseMs: number; // silence that ends your sentence
   bargeIn: boolean; // talking while Ultron speaks interrupts it
+  orb: 'neural' | 'classic'; // neural = v3 particle orb (WebGL), classic = filament web
 };
 
 const DEFAULTS: Settings = {
@@ -72,6 +75,7 @@ const DEFAULTS: Settings = {
   sensitivity: 3,
   pauseMs: 1600,
   bargeIn: true,
+  orb: 'neural',
 };
 
 const LOCAL_MODEL = 'qwen3.5:2b';
@@ -249,6 +253,12 @@ export function UltronPage() {
   const logRef = useRef<HTMLDivElement>(null);
   const phaseRef = useRef<Phase>('idle');
   const levelRef = useRef(0);
+  // What the orb reacts to beyond the phase: effort and tools from the brain's
+  // status frames, and one-off beats (performance.now() times).
+  const orbRef = useRef({ effort: 'easy' as Effort, tools: 0, wakeAt: -Infinity, doneAt: -Infinity, errorAt: -Infinity });
+  const orbBeat = useCallback((beat: 'wakeAt' | 'doneAt' | 'errorAt') => {
+    orbRef.current[beat] = performance.now();
+  }, []);
 
   const ctxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -513,6 +523,8 @@ export function UltronPage() {
 
   const interrupt = useCallback(() => {
     runIdRef.current++;
+    orbRef.current.tools = 0;
+    orbRef.current.effort = 'easy';
     spokeAtRef.current = Date.now(); // keep filtering echo of the cut-off reply
     abortRef.current?.abort();
     abortRef.current = null;
@@ -533,6 +545,8 @@ export function UltronPage() {
       abortRef.current = abort;
       const s = settingsRef.current;
       const t0 = performance.now();
+      orbRef.current.effort = 'easy';
+      orbRef.current.tools = 0;
       go('thinking');
       say({ role: 'user', text });
 
@@ -606,20 +620,34 @@ export function UltronPage() {
           const r = await fetch('/v1/ultron/reply/stream', {
             method: 'POST',
             headers: authHeaders({ 'Content-Type': 'application/json' }),
-            body: JSON.stringify({ conversation_id: 'voice', messages }),
+            // events: status frames (effort, tool use) for the orb, mixed into the text
+            body: JSON.stringify({ conversation_id: 'voice', messages, events: true }),
             signal: abort.signal,
           });
           if (!r.ok || !r.body) throw new Error(`brain ${r.status}`);
           setStats((st) => ({ ...st, served: 'Ultron brain · cloud + live data' }));
           const reader = r.body.getReader();
           const dec = new TextDecoder();
+          let partial = '';
+          const onEvent = (ev: OrbEvent) => {
+            if (runId !== runIdRef.current) return;
+            const o = orbRef.current;
+            if (ev.type === 'effort') o.effort = ev.level;
+            else if (ev.type === 'tool') o.tools = Math.max(0, o.tools + (ev.phase === 'start' ? 1 : -1));
+            else if (ev.type === 'error') orbBeat('errorAt');
+          };
           for (;;) {
             const { done, value } = await reader.read();
             if (done) break;
-            feed(dec.decode(value, { stream: true }));
+            const { text: chunk, events, rest } = splitStatusFrames(partial + dec.decode(value, { stream: true }));
+            partial = rest;
+            events.forEach(onEvent);
+            if (chunk) feed(chunk);
           }
         } catch {
           if (runId !== runIdRef.current) return;
+        } finally {
+          orbRef.current.tools = 0;
         }
       }
       for (const [url, req, headers] of full ? [] : routes) {
@@ -638,12 +666,15 @@ export function UltronPage() {
         }
       }
       if (!full && runId === runIdRef.current) {
+        orbBeat('errorAt');
         setLog((l) => [...l.slice(0, -1), { role: 'system', text: 'No model answered. Check OmniRoute and Ollama.' }]);
       }
       speak(pending);
       await playing;
 
       if (runId !== runIdRef.current) return;
+      if (full) orbBeat('doneAt');
+      orbRef.current.effort = 'easy';
       // History goes back to the cloud, so store it without the creator's name.
       historyRef.current.push({ role: 'assistant', content: cleanForSpeech(full) });
       awakeRef.current = Date.now() + FOLLOW_UP_MS;
@@ -652,7 +683,7 @@ export function UltronPage() {
       abortRef.current = null;
       resume();
     },
-    [go, playBrowser, playKokoro, resume, say],
+    [go, orbBeat, playBrowser, playKokoro, resume, say],
   );
 
   /** Speak a server event (fired reminder, morning brief) without asking the model. */
@@ -724,11 +755,12 @@ export function UltronPage() {
         // FOLLOW_UP_MS of Ultron finishing a reply are heard directly.
         const awake = Date.now() < awakeRef.current;
         if (!awake && !WAKE.test(said)) return ignore('no “Ultron” wake word — turn it off in Settings to talk freely');
+        if (!awake) orbBeat('wakeAt');
         said = said.replace(new RegExp(`^.*?${WAKE.source}[,.!?]?\\s*`, 'i'), '') || 'Yes?';
       }
       await respond(said);
     },
-    [interrupt, respond, resume],
+    [interrupt, orbBeat, respond, resume],
   );
   heardRef.current = (said) => void handleHeard(said);
   bargeRef.current = () => {
@@ -745,10 +777,11 @@ export function UltronPage() {
       const { text } = await transcribeAudio(blob, 'utterance.webm');
       await handleHeard(text || '');
     } catch (e) {
+      orbBeat('errorAt');
       say({ role: 'system', text: `Didn't catch that: ${(e as Error).message}` });
       resume();
     }
-  }, [go, handleHeard, resume, say, stopRecorder]);
+  }, [go, handleHeard, orbBeat, resume, say, stopRecorder]);
 
   // ---------------------------------------------------------------- session
   const startMic = useCallback(async () => {
@@ -767,9 +800,10 @@ export function UltronPage() {
       vadRef.current.floor = 0.01;
       if (phaseRef.current === 'idle') resume();
     } catch (e) {
+      orbBeat('errorAt');
       say({ role: 'system', text: `Microphone unavailable: ${(e as Error).message}` });
     }
-  }, [resume, say]);
+  }, [orbBeat, resume, say]);
 
   const stopMic = useCallback(() => {
     void stopRecorder();
@@ -847,9 +881,15 @@ export function UltronPage() {
   // ------------------------------------------------------- VAD + spectrum loop
   useEffect(() => {
     const canvas = canvasRef.current!;
-    const g = canvas.getContext('2d')!;
+    // The v3 neural orb needs WebGL2; without it (or if chosen in Settings) the classic web is drawn.
+    const orb = settingsRef.current.orb === 'neural' ? NeuralOrb.create(canvas) : null;
+    const g = orb ? null : canvas.getContext('2d');
     const buf = new Float32Array(1024);
-    const mesh = makeMesh();
+    const mesh = orb ? null : makeMesh();
+    const orbParams = new OrbParams();
+    let orbState: OrbState = 'idle';
+    let orbSince = 0;
+    let lastT = 0;
     let lastPhase = '';
     let raf = 0;
 
@@ -901,6 +941,30 @@ export function UltronPage() {
       if (canvas.width !== Math.round(size * dpr)) {
         canvas.width = canvas.height = Math.round(size * dpr);
       }
+
+      if (orb && !orb.contextLost) {
+        const o = orbRef.current;
+        const state = resolveOrbState({ phase: p, effort: o.effort, tools: o.tools, wakeAt: o.wakeAt, doneAt: o.doneAt, errorAt: o.errorAt, now: t });
+        if (state !== orbState) {
+          orbState = state;
+          orbSince = t;
+        }
+        const dt = lastT ? (t - lastT) / 1000 : 0;
+        lastT = t;
+        orb.render({
+          t: t / 1000,
+          dt,
+          params: orbParams.step(state, dt),
+          stateAge: (t - orbSince) / 1000,
+          amp: p === 'speaking' ? lvl : 0,
+          listen: p === 'listening' ? lvl : 0,
+          sinceWake: (t - o.wakeAt) / 1000,
+          sinceDone: (t - o.doneAt) / 1000,
+          accent: ACCENTS[settingsRef.current.accent].c,
+        });
+        return;
+      }
+      if (!g || !mesh) return;
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, size, size);
       const c = size / 2;
@@ -916,8 +980,11 @@ export function UltronPage() {
       drawSphere(g, mesh, c, size * 0.26, t, lvl, col);
     };
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
-  }, [finishUtterance, startRecorder, stopRecorder]);
+    return () => {
+      cancelAnimationFrame(raf);
+      orb?.dispose();
+    };
+  }, [finishUtterance, startRecorder, stopRecorder, settings.orb]);
 
   // ------------------------------------------------------------------- view
   const accent = ACCENTS[settings.accent].c;
@@ -994,7 +1061,8 @@ export function UltronPage() {
               <circle cx="200" cy="200" r="112" strokeWidth="1" opacity=".5" />
               <g className="jv-spin"><circle cx="200" cy="200" r="132" strokeWidth="4" strokeDasharray="90 740" /></g>
             </svg>
-            <canvas ref={canvasRef} className="jv-canvas" />
+            {/* remounted when the orb style changes: a canvas keeps its first context type */}
+            <canvas key={settings.orb} ref={canvasRef} className="jv-canvas" />
           </button>
           <div className="jv-status" role="status">
             <span className="jv-dot" />
@@ -1119,6 +1187,14 @@ export function UltronPage() {
                 ))}
               </div>
             </fieldset>
+
+            <label>
+              Core
+              <select value={settings.orb} onChange={(e) => update({ orb: e.target.value as Settings['orb'] })}>
+                <option value="neural">Neural orb (red dust cloud, reacts to every state)</option>
+                <option value="classic">Classic web (lighter, no WebGL)</option>
+              </select>
+            </label>
 
             <label>
               Brain
