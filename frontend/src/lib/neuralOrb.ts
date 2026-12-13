@@ -455,6 +455,7 @@ export class NeuralOrb {
       const probe = new NeuralOrb(scratch, sgl, 64);
       probe.target('probe', 8, 8); // float render target
       probe.dispose();
+      sgl.getExtension('WEBGL_lose_context')?.loseContext(); // scratch canvas is never reused
       const gl = open(canvas);
       return gl ? new NeuralOrb(canvas, gl, grains) : null;
     } catch (e) {
@@ -804,6 +805,7 @@ export class NeuralOrb {
       gl.deleteTexture(t.tex);
     }
     this.targets = {};
-    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    // No loseContext() here: a canvas keeps its first context, so the HUD's next
+    // NeuralOrb.create() on the same canvas (effect re-run, StrictMode) would get a dead one.
   }
 }
