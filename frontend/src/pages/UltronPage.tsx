@@ -5,7 +5,7 @@ import { History, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
 import { authHeaders, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { NeuralOrb } from '../lib/neuralOrb';
-import { OrbParams, resolveOrbState, splitStatusFrames, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
+import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
 
 /**
  * Ultron voice mode — a holographic HUD around a reactive core.
@@ -887,6 +887,7 @@ export function UltronPage() {
     const buf = new Float32Array(1024);
     const mesh = orb ? null : makeMesh();
     const orbParams = new OrbParams();
+    const orbDemo = new URLSearchParams(window.location.search).has('orbdemo'); // tour of every state
     let orbState: OrbState = 'idle';
     let orbSince = 0;
     let lastT = 0;
@@ -944,7 +945,8 @@ export function UltronPage() {
 
       if (orb && !orb.contextLost) {
         const o = orbRef.current;
-        const state = resolveOrbState({ phase: p, effort: o.effort, tools: o.tools, wakeAt: o.wakeAt, doneAt: o.doneAt, errorAt: o.errorAt, now: t });
+        const tour = orbDemo ? demoFrame(t / 1000) : null;
+        const state = tour?.state ?? resolveOrbState({ phase: p, effort: o.effort, tools: o.tools, wakeAt: o.wakeAt, doneAt: o.doneAt, errorAt: o.errorAt, now: t });
         if (state !== orbState) {
           orbState = state;
           orbSince = t;
@@ -956,10 +958,10 @@ export function UltronPage() {
           dt,
           params: orbParams.step(state, dt),
           stateAge: (t - orbSince) / 1000,
-          amp: p === 'speaking' ? lvl : 0,
-          listen: p === 'listening' ? lvl : 0,
-          sinceWake: (t - o.wakeAt) / 1000,
-          sinceDone: (t - o.doneAt) / 1000,
+          amp: tour ? tour.amp : p === 'speaking' ? lvl : 0,
+          listen: tour ? tour.listen : p === 'listening' ? lvl : 0,
+          sinceWake: tour ? tour.sinceWake : (t - o.wakeAt) / 1000,
+          sinceDone: tour ? tour.sinceDone : (t - o.doneAt) / 1000,
           accent: ACCENTS[settingsRef.current.accent].c,
         });
         return;

@@ -441,10 +441,22 @@ export class NeuralOrb {
 
   /** Make the renderer, or return null if this browser can't run it. */
   static create(canvas: HTMLCanvasElement, grains = 96000): NeuralOrb | null {
-    const gl = canvas.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
-    if (!gl || !gl.getExtension('EXT_color_buffer_float')) return null;
+    // A canvas keeps the first kind of context it gives out, so try everything on a
+    // scratch canvas first: if that fails, the real one is still free for the 2D fallback.
+    const open = (c: HTMLCanvasElement) => {
+      const gl = c.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false });
+      return gl && gl.getExtension('EXT_color_buffer_float') ? gl : null;
+    };
     try {
-      return new NeuralOrb(canvas, gl, grains);
+      const scratch = document.createElement('canvas');
+      scratch.width = scratch.height = 64;
+      const sgl = open(scratch);
+      if (!sgl) return null;
+      const probe = new NeuralOrb(scratch, sgl, 64);
+      probe.target('probe', 8, 8); // float render target
+      probe.dispose();
+      const gl = open(canvas);
+      return gl ? new NeuralOrb(canvas, gl, grains) : null;
     } catch (e) {
       console.warn('[ultron] neural orb unavailable:', (e as Error).message);
       return null;
