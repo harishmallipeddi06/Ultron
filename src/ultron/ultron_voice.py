@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import threading
 
 import numpy as np
 
@@ -41,6 +42,21 @@ def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
     y = x + k * (0.32 * comb + 0.28 * late + 0.55 * low + 0.12 * ring)
     peak = float(np.max(np.abs(y))) or 1.0
     return (y / peak * 0.9).astype(np.float32)
+
+
+def warm() -> None:
+    """Import the voice libraries in the background so the first reply isn't late.
+
+    scipy.signal alone took ~40 s to import on a busy PC, and the HUD waited on
+    it before speaking the first sentence after every server start.
+    """
+
+    def load() -> None:
+        import edge_tts  # noqa: F401
+        import scipy.signal  # noqa: F401
+        import soundfile  # noqa: F401
+
+    threading.Thread(target=load, name="ultron-voice-warm", daemon=True).start()
 
 
 def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:

@@ -273,6 +273,9 @@ class Mouth:
         self.busy = False
         self.last_spoke = 0.0
         self._sapi = None
+        from ultron import ultron_voice
+
+        ultron_voice.warm()  # so the first reply isn't held up by scipy's import
         threading.Thread(target=self._synth, daemon=True, name="ultron-voice").start()
         threading.Thread(target=self._loop, daemon=True, name="ultron-mouth").start()
 
