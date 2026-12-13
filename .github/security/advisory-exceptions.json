@@ -32,9 +32,6 @@
       "package": "orjson",
       "version": "3.11.7",
       "advisories": [
-        "GHSA-8w9h-qcf8-jg86",
-        "GHSA-x24x-6cph-g679",
-        "GHSA-xx49-6mph-j9xm",
         "PYSEC-2026-4403",
         "PYSEC-2026-4405",
         "PYSEC-2026-4406"
