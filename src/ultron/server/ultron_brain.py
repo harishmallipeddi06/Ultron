@@ -833,6 +833,19 @@ def _prefetch(conv: str, said: str) -> str | None:
 
 def reply_stream(conv: str, messages: list[dict[str, Any]]):
     """Answer the conversation, yielding text as it is generated."""
+    for item in reply_events(conv, messages):
+        if isinstance(item, str):
+            yield item
+
+
+def reply_events(conv: str, messages: list[dict[str, Any]]):
+    """Like reply_stream, but also yields small status dicts for the HUD orb.
+
+    Text comes as str. Status comes as dicts:
+    {"type": "effort", "level": "easy" | "normal" | "hard", "round": n} as the
+    work grows (no tools = easy, 1-2 tool rounds = normal, 3+ = hard), and
+    {"type": "tool", "name": ..., "phase": "start" | "end"} around each tool.
+    """
     messages = [
         {**m, "content": _fix_heard(m["content"])}
         if m.get("role") == "user" and isinstance(m.get("content"), str)
@@ -872,12 +885,14 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
         "content": f"{_GUARD}{memory} Current local time: {datetime.now():%A %d %B %Y, %I:%M %p}.",
     }
     convo = [guard, *messages]
+    yield {"type": "effort", "level": "easy", "round": 0}
     try:
         live = _prefetch(conv, last)
     except Exception:  # live data is a bonus; never block the answer
         logger.exception("ultron prefetch failed")
         live = None
     if live and not re.search(r'Tool failed|"error"|:\n\[\]$', live):
+        yield {"type": "effort", "level": "normal", "round": 0}
         logger.warning("ultron prefetch -> %s", live[:160].replace("\n", " "))
         convo.append(
             {
@@ -888,6 +903,7 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
             }
         )
     nudged = shown = False
+    rounds = 0
     for _ in range(
         12
     ):  # bounded tool rounds (the model often does one click per round)
@@ -948,13 +964,21 @@ def reply_stream(conv: str, messages: list[dict[str, Any]]):
                 "tool_calls": calls,
             }
         )
+        rounds += 1
+        yield {
+            "type": "effort",
+            "level": "normal" if rounds <= 2 else "hard",
+            "round": rounds,
+        }
         for call in calls:
             fn = call.get("function", {})
             try:
                 args = json.loads(fn.get("arguments") or "{}")
             except json.JSONDecodeError:
                 args = {}
+            yield {"type": "tool", "name": fn.get("name", ""), "phase": "start"}
             result = _run_tool(conv, fn.get("name", ""), args, last)
+            yield {"type": "tool", "name": fn.get("name", ""), "phase": "end"}
             logger.warning(
                 "ultron tool %s %s -> %s",
                 fn.get("name"),
@@ -994,6 +1018,17 @@ def reply(conv: str, messages: list[dict[str, Any]]) -> tuple[str, bool]:
 class _ReplyRequest(BaseModel):
     conversation_id: str = "voice"
     messages: list[dict[str, Any]]
+    # The HUD asks for status frames (effort, tool use) mixed into the stream.
+    events: bool = False
+
+
+# A status frame in the reply stream: ASCII record separator, one JSON line.
+# It never occurs in model text, so old clients that don't ask never see it.
+EVENT_MARK = "\x1e"
+
+
+def event_frame(event: dict[str, Any]) -> str:
+    return EVENT_MARK + json.dumps(event, separators=(",", ":")) + "\n"
 
 
 ultron_router = APIRouter()
@@ -1060,14 +1095,24 @@ def ultron_reply(req: _ReplyRequest, request: Request) -> dict[str, Any]:
 
 @ultron_router.post("/v1/ultron/reply/stream")
 def ultron_reply_stream(req: _ReplyRequest, request: Request) -> StreamingResponse:
-    """Plain-text stream of the answer, so speech can start on the first sentence."""
+    """Plain-text stream of the answer, so speech can start on the first sentence.
+
+    With "events": true in the body, status frames (see event_frame) are mixed
+    in so the HUD orb can show thinking effort and tool use.
+    """
     _check(request, json_body=True)
 
     def body():
         try:
-            yield from reply_stream(req.conversation_id, req.messages)
+            for item in reply_events(req.conversation_id, req.messages):
+                if isinstance(item, str):
+                    yield item
+                elif req.events:
+                    yield event_frame(item)
         except Exception as exc:
             logger.warning("Ultron stream failed: %s", exc)
+            if req.events:
+                yield event_frame({"type": "error"})
             yield " Sorry, something went wrong there."
 
     return StreamingResponse(
