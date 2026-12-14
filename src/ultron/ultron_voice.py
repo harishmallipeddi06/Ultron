@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import io
 import os
+import re
 import threading
 
 import numpy as np
@@ -17,6 +18,8 @@ import numpy as np
 VOICE = os.environ.get("ULTRON_VOICE", "en-US-ChristopherNeural")
 PITCH = os.environ.get("ULTRON_PITCH", "-12Hz")
 RATE = os.environ.get("ULTRON_RATE", "-6%")
+# Hindi (Devanagari) read by an English voice comes out mangled: it gets a Hindi voice.
+HINDI_VOICE = os.environ.get("ULTRON_HINDI_VOICE", "hi-IN-MadhurNeural")
 
 
 def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
@@ -67,7 +70,10 @@ def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:
     async def grab() -> bytes:
         buf = b""
         async for chunk in edge_tts.Communicate(
-            text, voice or VOICE, rate=RATE, pitch=PITCH
+            text,
+            HINDI_VOICE if re.search("[\u0900-\u097f]", text) else voice or VOICE,
+            rate=RATE,
+            pitch=PITCH,
         ).stream():
             if chunk["type"] == "audio":
                 buf += chunk["data"]

@@ -357,9 +357,17 @@ def _modules() -> tuple[Any, ...]:
         bugbounty,
         desktop_control,
         pc_control,
+        sentinel_mode,
     )
 
-    return pc_control, browser_control, desktop_control, assistant_tools, bugbounty
+    return (
+        pc_control,
+        browser_control,
+        desktop_control,
+        assistant_tools,
+        bugbounty,
+        sentinel_mode,
+    )
 
 
 def _tools() -> list[dict[str, Any]]:
@@ -735,6 +743,25 @@ _INSTANT: list[tuple[re.Pattern[str], Any]] = [
         lambda m: ("read_screen", {"question": "What is on this screen?"}),
     ),
     (
+        # Any short request naming the humanoid look ("change to humanoid", "humanoid version please",
+        # "turn off sentinel", "back to the orb"); questions about it go to the model.
+        re.compile(
+            r"(?!.*\b(what|why|how|who|when|is|are|does|do|can|explain|tell me about)\b)"
+            r"(?=.*\b(sentinel|humanoid|hologram|human (form|version|mode|look|avatar)|orb)\b).{0,70}",
+            re.I,
+        ),
+        lambda m: (
+            "sentinel_mode",
+            {
+                "on": not re.search(
+                    r"\b(off|close|stop|exit|quit|leave|disable|deactivate|hide|back)\b|\borb\b",
+                    m.group(0),
+                    re.I,
+                )
+            },
+        ),
+    ),
+    (
         re.compile(r"(open|launch|start) ([a-z][a-z ]{1,30})", re.I),
         lambda m: ("open_app", {"name": m.group(2).strip()}),
     ),
@@ -776,6 +803,10 @@ _HEARD_FIXES = [
         "bug bounty",
     ),
     (re.compile(r"\babove\s+boundary\s+(?=program|report|hunt)", re.I), "bug bounty "),
+    (
+        re.compile(r"\b(?:sentinal|centinel|centennial|sentinel's)\b(?=\s+mode)", re.I),
+        "sentinel",
+    ),
 ]
 
 
@@ -1159,6 +1190,35 @@ def ultron_bugbounty(request: Request) -> dict[str, Any]:
     return bugbounty.summary()
 
 
+@ultron_router.post("/v1/ultron/sentinel")
+def ultron_sentinel(request: Request, on: bool = True) -> dict[str, Any]:
+    """Settings switch between the orb and the humanoid Sentinel look."""
+    _check(request)
+    from ultron.server import sentinel_mode
+
+    sentinel_mode.set_look("humanoid" if on else "orb")
+    return sentinel_mode.presence()
+
+
+@ultron_router.get("/v1/ultron/presence")
+def ultron_presence(request: Request) -> dict[str, Any]:
+    """The saved look and the desktop app's voice state, for the Ultron window."""
+    _check(request)
+    from ultron.server import sentinel_mode
+
+    return sentinel_mode.presence()
+
+
+@ultron_router.post("/v1/ultron/presence")
+def ultron_presence_set(request: Request, body: dict[str, Any]) -> dict[str, Any]:
+    """The desktop app reports its voice state (idle, hearing, thinking, speaking...)."""
+    _check(request, json_body=True)
+    from ultron.server import sentinel_mode
+
+    sentinel_mode.set_presence(str(body.get("state", "idle"))[:20])
+    return {"ok": True}
+
+
 @ultron_router.get("/v1/ultron/events")
 def ultron_events(
     request: Request, client: str = "hud", listening: bool = False
@@ -1174,9 +1234,12 @@ def ultron_events(
         assistant_tools._HUD_LISTENING["at"] = _time.time()
     # A HUD tab that isn't listening leaves events for the desktop app to speak.
     take = client != "hud" or listening
+    from ultron.server import sentinel_mode
+
     return {
         "events": assistant_tools.pop_events() if take else [],
         "hud_listening": _time.time() - assistant_tools._HUD_LISTENING["at"] < 8,
+        "look": sentinel_mode.look(),
     }
 
 

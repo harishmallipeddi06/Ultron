@@ -258,7 +258,35 @@ def autostart_on() -> bool:
         return False
 
 
+# -- presence ------------------------------------------------------------------------------
+
+
+def report_state(state: str) -> None:
+    """Tell the API our voice state, so the humanoid look in the Ultron window follows it."""
+
+    def post():
+        try:
+            httpx.post(f"{API}/v1/ultron/presence", json={"state": state}, timeout=2)
+        except Exception:
+            pass
+
+    threading.Thread(target=post, daemon=True).start()
+
+
 # -- voice out ------------------------------------------------------------------------
+
+# PortAudio is reset after a mic error; playback must not run while that happens.
+AUDIO_LOCK = threading.Lock()
+
+
+def _words(text: str) -> list[str]:
+    return [w for w in re.findall(r"[a-z0-9']+", text.lower()) if len(w) > 2]
+
+
+def is_echo(heard: str, said: list[str]) -> bool:
+    """Most of what was heard is words Ultron just spoke."""
+    words, spoken = _words(heard), set(_words(" ".join(said)))
+    return len(words) >= 2 and sum(w in spoken for w in words) >= 0.7 * len(words)
 
 
 class Mouth:
@@ -272,6 +300,7 @@ class Mouth:
         self.gen = 0
         self.busy = False
         self.last_spoke = 0.0
+        self.said: collections.deque = collections.deque(maxlen=8)  # (time, sentence)
         self._sapi = None
         from ultron import ultron_voice
 
@@ -293,6 +322,10 @@ class Mouth:
                 self._sapi.Speak("", 3)  # SVSFlagsAsync | SVSFPurgeBeforeSpeak
             except Exception:
                 pass
+
+    def echo(self, heard: str) -> bool:
+        """True when the mic only caught Ultron's own recent words (the desktop mic has no echo cancelling)."""
+        return is_echo(heard, [t for at, t in self.said if time.time() - at < 20])
 
     @property
     def speaking(self) -> bool:
@@ -338,11 +371,13 @@ class Mouth:
             if gen != self.gen:
                 continue
             self.busy = True
+            self.said.append((time.time(), text))
             try:
                 if gen == self.gen:
                     if audio is not None:
-                        sd.play(*audio)
-                        sd.wait()
+                        with AUDIO_LOCK:
+                            sd.play(*audio)
+                            sd.wait()
                     else:
                         self._local(text, gen)
             except Exception:
@@ -407,7 +442,7 @@ class Brain:
                         break
                     full += delta
                     pending += delta
-                    while m := re.match(r"^([\s\S]*?[.!?…])(\s+)", pending):
+                    while m := re.match(r"^([\s\S]*?[.!?…।])(\s+)", pending):
                         self.mouth.say(_persona(m.group(1)))
                         pending = pending[m.end() :]
         except Exception as exc:
@@ -519,6 +554,14 @@ class Ears:
                 log.warning("Microphone error; retrying in 5 s", exc_info=True)
                 self.app.set_state("error")
                 time.sleep(5)
+                # A dead stream (device reset, sleep, a mic unplugged) leaves PortAudio in a bad
+                # state; reopening on top of it can corrupt memory and kill the app. Start it fresh.
+                try:
+                    with AUDIO_LOCK:
+                        sd._terminate()
+                        sd._initialize()
+                except Exception:
+                    log.warning("Audio reset failed", exc_info=True)
 
     def _loop(self, stream, wake, stt) -> None:
         s = self.app.s
@@ -538,8 +581,10 @@ class Ears:
                 and time.time() - mouth.last_spoke < s["follow_up_s"]
                 and self.app.conversing
             )
-            # While Ultron talks its own voice reaches the mic, so only a much louder voice counts.
-            loud = level > max(noise * (6 if mouth.speaking else 3), 500)
+            # While Ultron talks (and for the room's echo just after) its own voice reaches the
+            # mic, so only a much louder voice counts.
+            echoing = mouth.speaking or time.time() - mouth.last_spoke < 0.6
+            loud = level > max(noise * (6 if echoing else 3), 500)
             if follow and loud:
                 self.app.set_state("hearing")
                 self._hear(stream, stt, [*pre, chunk], noise, wake_word=False)
@@ -615,6 +660,9 @@ class Ears:
                 self.app.mouth.say("Yes, sir?")
                 self.app.conversing = True
             return
+        if self.app.mouth.echo(text):
+            log.info("Ignored: Ultron's own voice")
+            return
         if _STOP.match(text):
             self.app.mouth.stop()
             self.app.conversing = False
@@ -666,130 +714,24 @@ def open_hud() -> None:
     threading.Thread(target=go, daemon=True, name="ultron-open-hud").start()
 
 
-_MESH: dict = {}
+def orb_frames(state: str, size: int):
+    """The floating orb: loops rendered from the HUD's v3 neural orb (scripts/make_widget_orb.py)."""
+    from PIL import Image, ImageOps, ImageSequence
 
-
-def _mesh(shell: int = 260, inner: int = 80, links: int = 3):
-    """Nodes on and inside a sphere, each wired to its nearest neighbours (fixed seed)."""
-    if not _MESH:
-        rng = np.random.default_rng(7)
-        i = np.arange(shell)
-        y = 1 - i / (shell - 1) * 2
-        ring = np.sqrt(1 - y * y)
-        a = np.pi * (3 - np.sqrt(5)) * i
-        shell_pts = np.stack([np.cos(a) * ring, y, np.sin(a) * ring], 1) * rng.uniform(
-            0.72, 1.04, (shell, 1)
-        )
-        d = rng.normal(size=(inner, 3))
-        inner_pts = (
-            d
-            / np.linalg.norm(d, axis=1, keepdims=True)
-            * (0.08 + rng.random((inner, 1)) ** 0.7 * 0.6)
-        )
-        pts = np.concatenate([shell_pts, inner_pts]).astype(np.float32)
-        dist = ((pts[:, None] - pts[None]) ** 2).sum(-1)
-        np.fill_diagonal(dist, 9)
-        near = np.argsort(dist, 1)[:, :links]
-        edges = np.array(
-            sorted({(min(a, b), max(a, b)) for a, row in enumerate(near) for b in row})
-        )
-        _MESH.update(
-            pts=pts,
-            edges=edges,
-            seed=rng.random(len(pts)).astype(np.float32) * 6.283,
-            sparks=np.stack([rng.integers(0, len(edges), 40), rng.random(40)], 1),
-        )
-    return _MESH
-
-
-def orb_frames(rgb, size: int = 96, n: int = 48, active: bool = False):
-    """Ultron's mind for the floating orb: a churning red web with synapses firing, on a dark glass disc.
-
-    Same idea as the HUD's neuralSphere.ts, pre-rendered as a seamless loop (one full turn over n frames).
-    """
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter
-
-    m = _mesh()
-    pts, edges, seed, sparks = m["pts"], m["edges"], m["seed"], m["sparks"]
-    big = size * 3
-    c = big / 2
-    col = np.array(rgb, np.float32)
-    hot = np.array([255, 200, 170], np.float32)
+    look = {"follow": "hearing", "starting": "idle", "paused": "idle"}.get(state, state)
     frames = []
-    for i in range(n):
-        th = (
-            2 * np.pi * i / n
-        )  # every motion below is a whole number of cycles per loop, so it loops cleanly
-        R = big * 0.30 * (1 + 0.10 * np.sin(th) + (0.06 if active else 0))
-        px, py, pz = pts[:, 0], pts[:, 1], pts[:, 2]
-        k = (
-            1
-            + 0.2 * np.sin(px * 5.2 + th) * np.cos(py * 4.1 - th)
-            + 0.13 * np.sin(pz * 6.3 + py * 2 + 2 * th)
-            + (0.08 * np.sin(4 * th + seed * 3) if active else 0)
-        )
-        sw = th + 0.7 * np.sin(th + py * 2.4)
-        x0, y0, z0 = px * k, py * k, pz * k
-        x1 = x0 * np.cos(sw) + z0 * np.sin(sw)
-        z1 = -x0 * np.sin(sw) + z0 * np.cos(sw)
-        y2 = y0 * np.cos(0.35) - z1 * np.sin(0.35)
-        z2 = y0 * np.sin(0.35) + z1 * np.cos(0.35)
-        p = 3.2 / (3.2 - z2)
-        X, Y = c + x1 * R * p, c + y2 * R * p
-        img = Image.new("RGB", (big, big), (0, 0, 0))
-        d = ImageDraw.Draw(img)
-        # far strands first, dim; near strands bright and warmer
-        order = np.argsort(z2[edges].mean(1))
-        for a, b in edges[order]:
-            depth = (z2[a] + z2[b]) / 4 + 0.5
-            bend = 0.3 * np.sin(seed[a] * 5 + seed[b] + th)
-            mx = (X[a] + X[b]) / 2 - (Y[b] - Y[a]) * bend
-            my = (Y[a] + Y[b]) / 2 + (X[b] - X[a]) * bend
-            u = np.linspace(0, 1, 5)
-            cx = (1 - u) ** 2 * X[a] + 2 * (1 - u) * u * mx + u**2 * X[b]
-            cy = (1 - u) ** 2 * Y[a] + 2 * (1 - u) * u * my + u**2 * Y[b]
-            shade = col * (0.25 + 0.6 * depth) + hot * 0.25 * depth**3
-            d.line(
-                list(zip(cx, cy)),
-                fill=tuple(np.clip(shade, 0, 255).astype(int)),
-                width=1,
-            )
-        # synapses: currents running along strands (more and faster while Ultron is busy)
-        count = 40 if active else 14
-        for e, off in sparks[:count]:
-            a, b = edges[int(e)]
-            u = (off + i / n * (3 if active else 1)) % 1
-            t0 = max(0.0, u - 0.6)
-            d.line(
-                [
-                    (X[a] + (X[b] - X[a]) * t0, Y[a] + (Y[b] - Y[a]) * t0),
-                    (X[a] + (X[b] - X[a]) * u, Y[a] + (Y[b] - Y[a]) * u),
-                ],
-                fill=(255, 170, 140),
-                width=2,
-            )
-            hx, hy = X[a] + (X[b] - X[a]) * u, Y[a] + (Y[b] - Y[a]) * u
-            d.ellipse((hx - 2.5, hy - 2.5, hx + 2.5, hy + 2.5), fill=(255, 240, 230))
-        # bloom + white-hot core
-        glow = img.filter(ImageFilter.GaussianBlur(big * 0.02))
-        img = ImageChops.add(ImageChops.add(img, glow), glow)
-        core = Image.new("RGB", (big, big), (0, 0, 0))
-        r = float(big * (0.07 + 0.015 * np.sin(2 * th) + (0.03 if active else 0)))
-        ImageDraw.Draw(core).ellipse((c - r, c - r, c + r, c + r), fill=(255, 230, 215))
-        img = ImageChops.add(img, core.filter(ImageFilter.GaussianBlur(r * 0.8)))
-        haze = Image.new("RGB", (big, big), (0, 0, 0))
-        hr = big * 0.4
-        ImageDraw.Draw(haze).ellipse(
-            (c - hr, c - hr, c + hr, c + hr), fill=tuple(int(v * 0.35) for v in rgb)
-        )
-        img = ImageChops.add(img, haze.filter(ImageFilter.GaussianBlur(big * 0.12)))
-        # No disc, no boundary: the mesh floats on full transparency. Alpha comes
-        # from the render's own brightness, so only the glowing web/synapses/core
-        # show and everything dark reads as empty space.
-        out = img.convert("RGBA")
-        alpha = img.convert("L").point(lambda v: 0 if v < 8 else min(255, int(v * 1.7)))
-        out.putalpha(alpha)
-        frames.append(out.resize((size, size), Image.LANCZOS))
+    with Image.open(Path(__file__).with_name("widget_orb") / f"{look}.webp") as im:
+        for f in ImageSequence.Iterator(im):
+            f = f.convert("RGBA").resize((size, size), Image.LANCZOS)
+            if state in (
+                "starting",
+                "paused",
+            ):  # grey while starting up or with the mic off
+                f = Image.merge(
+                    "RGBA",
+                    (*ImageOps.grayscale(f).convert("RGB").split(), f.getchannel("A")),
+                )
+            frames.append(f)
     return frames
 
 
@@ -872,9 +814,7 @@ class Widget:
                     "follow",
                     "error",
                 ):
-                    self.pil[st] = orb_frames(
-                        UltronApp.COLORS[st], self.SIZE, active=st in self.ACTIVE
-                    )
+                    self.pil[st] = orb_frames(st, self.SIZE)
             except Exception:
                 log.exception("Orb rendering failed")
 
@@ -990,6 +930,7 @@ class UltronApp:
         if state == self.state or self.icon is None:
             return
         self.state = state
+        report_state(state)
         self.icon.icon = self._image(self.COLORS[state])
         self.icon.title = self.TIPS[state]
 
@@ -1082,6 +1023,8 @@ class UltronApp:
     def _boot(self) -> None:
         self.set_state("starting")
         ensure_services()
+        # Online as soon as the brain answers; the voice models keep loading in the background.
+        self.set_state("idle")
         threading.Thread(target=self._events, daemon=True, name="ultron-events").start()
         threading.Thread(target=self.ears.run, daemon=True, name="ultron-ears").start()
         self.mouth.say("Ultron online.")
@@ -1100,6 +1043,30 @@ class UltronApp:
         Widget(self).run()
 
 
+def watchdog() -> None:
+    """Run the app in a child process and start it again if it crashes.
+
+    The audio and tray libraries are native code; a crash there (Windows heap corruption)
+    can't be caught in Python. Quit from the tray exits with 0 and ends this too.
+    """
+    args = [a for a in sys.argv[1:] if a != "--child"]
+    crashes: list[float] = []
+    while True:
+        rc = subprocess.call(
+            [sys.executable, "-m", "ultron.ultron_desktop", "--child", *args]
+        )
+        if rc == 0:
+            return
+        now = time.time()
+        crashes = [t for t in crashes if now - t < 300] + [now]
+        log.error("Ultron desktop exited with code %#x; restarting", rc & 0xFFFFFFFF)
+        if len(crashes) > 5:  # crashing over and over: stop instead of looping forever
+            log.error("Ultron desktop keeps crashing; giving up")
+            return
+        args = [a for a in args if a != "--open"]  # the window is already open
+        time.sleep(3)
+
+
 def main() -> None:
     HOME_DIR.mkdir(exist_ok=True)
     logging.basicConfig(
@@ -1108,6 +1075,9 @@ def main() -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     logging.getLogger("httpx").setLevel(logging.WARNING)  # no line per 4-second poll
+    if "--child" not in sys.argv:
+        watchdog()
+        return
     # One copy only (a second one would answer every question twice).
     ctypes.windll.kernel32.CreateMutexW(None, False, "Local\\UltronDesktop")
     if ctypes.windll.kernel32.GetLastError() == 183:  # ERROR_ALREADY_EXISTS
