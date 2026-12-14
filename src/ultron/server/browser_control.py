@@ -442,11 +442,7 @@ def execute(action: str, args: dict[str, Any]) -> str:
         return _w().call(click)
 
     if action == "browser_devtools":
-        # Real F12: bring the Ultron Edge to the front and press F12 at the OS
-        # level (instant, keeps the page and its state).
         import time
-
-        from ultron.server import desktop_control
 
         # F12 toggles: if the model fires two F12-ish tools in one go, the
         # second would close DevTools again. Ignore repeats within 3 s.
@@ -454,20 +450,61 @@ def execute(action: str, args: dict[str, Any]) -> str:
         if time.monotonic() - _last_f12 < 3:
             return "Developer tools are already open in the Ultron browser."
         _last_f12 = time.monotonic()
-        _w().call(lambda w: w._page().bring_to_front())
-        hwnd = _ultron_edge_hwnd()
-        if hwnd and desktop_control.focus(hwnd):
-            desktop_control.press("f12")
-            _confirm_f12_prompt()
-            return "Pressed F12: developer tools toggled in the Ultron browser."
-        # Rare: Windows refused focus, so relaunch with DevTools on instead.
+        from ultron.server.ultron_brain import desktop_control_enabled
 
-        # Fallback: relaunch the Ultron browser with DevTools on (same logins).
+        if desktop_control_enabled():
+            # Real F12: bring the Ultron Edge to the front and press F12 at the OS
+            # level (instant, keeps the page and its state).
+            from ultron.server import desktop_control
+
+            _w().call(lambda w: w._page().bring_to_front())
+            hwnd = _ultron_edge_hwnd()
+            if hwnd and desktop_control.focus(hwnd):
+                desktop_control.press("f12")
+                _confirm_f12_prompt()
+                return "Pressed F12: developer tools toggled in the Ultron browser."
+        # Desktop control off (ULTRON_DISABLE_DESKTOP_CONTROL), or Windows refused
+        # focus: relaunch with DevTools on through Playwright, open tabs restored.
+        # No OS-level input on this path (issue #30).
+
         def dev(w: _Worker) -> str:
-            url = w._page().url if w._ctx is not None else "about:blank"
-            page = w._page(devtools=True)
-            if url and url != "about:blank":
-                page.goto(url, wait_until="domcontentloaded", timeout=30000)
+            open_urls: list[str] = []
+            active_idx = 0
+            was_devtools_alive = False
+            if w._ctx is not None:
+                try:
+                    live_pages = [p for p in w._ctx.pages if not p.is_closed()]
+                    open_urls = [p.url for p in live_pages]
+                    active = getattr(w, "_active", None)
+                    if active in live_pages:
+                        active_idx = live_pages.index(active)
+                    was_devtools_alive = bool(
+                        getattr(w, "_devtools", False) and live_pages
+                    )
+                except Exception:
+                    open_urls = []
+
+            first_page = w._page(devtools=True)
+            if was_devtools_alive:
+                first_page.bring_to_front()
+                return "Developer tools are open in the Ultron browser."
+
+            restored = [first_page]
+            if open_urls:
+                if open_urls[0] and open_urls[0] != "about:blank":
+                    first_page.goto(
+                        open_urls[0], wait_until="domcontentloaded", timeout=30000
+                    )
+                for tab_url in open_urls[1:]:
+                    tab = w._ctx.new_page()
+                    if tab_url and tab_url != "about:blank":
+                        tab.goto(tab_url, wait_until="domcontentloaded", timeout=30000)
+                    restored.append(tab)
+                target = (
+                    restored[active_idx] if active_idx < len(restored) else restored[0]
+                )
+                w._active = target
+                target.bring_to_front()
             return "Developer tools are open in the Ultron browser."
 
         return _w().call(dev, timeout=90)
