@@ -15,6 +15,8 @@ import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort, 
  * neural orb (WebGL, lib/neuralOrb.ts), with the classic canvas web as fallback.
  */
 
+const REPO = 'github.com/codeWithNitish01/OpenUltron';
+
 type Phase = 'idle' | 'listening' | 'thinking' | 'speaking';
 type Look = 'orb' | 'humanoid';
 type Line = { role: 'user' | 'ultron' | 'system'; text: string; meta?: string };
@@ -1049,11 +1051,20 @@ export function UltronPage() {
       )}
       <style>{CSS}</style>
       <div className="jv-grid" aria-hidden />
+      {/* Credit on every launch and in every screen recording */}
+      <div className="jv-splash" aria-hidden>
+        <div className="jv-brand">U·L·T·R·O·N</div>
+        <div className="jv-sub">Open Ultron · by Nitish</div>
+        <div className="jv-sub jv-url">{REPO}</div>
+      </div>
 
       <header className="jv-top">
         <div>
           <div className="jv-brand">U·L·T·R·O·N</div>
           <div className="jv-sub">Neural interface · online</div>
+          <a className="jv-credit" href={`https://${REPO}`} target="_blank" rel="noopener noreferrer">
+            Open Ultron · {REPO}
+          </a>
         </div>
         <div className="jv-top-right">
           <div className="jv-clock" aria-label="Current time">
@@ -1362,6 +1373,13 @@ const CSS = `
 .jv-grid{position:absolute;inset:0;pointer-events:none;
   background-image:linear-gradient(color-mix(in srgb,var(--acc) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--acc) 6%,transparent) 1px,transparent 1px);
   background-size:56px 56px;mask-image:radial-gradient(ellipse at center,#000 25%,transparent 75%)}
+.jv-credit{display:block;margin-top:6px;font:11px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.08em;color:var(--muted);text-decoration:none;opacity:.8}
+.jv-credit:hover{color:var(--acc);opacity:1}
+.jv-splash{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:var(--bg);pointer-events:none;animation:jv-splash 2.6s ease forwards}
+.jv-splash .jv-brand{font-size:34px}
+.jv-splash .jv-url{text-transform:none;letter-spacing:.1em}
+@keyframes jv-splash{0%,75%{opacity:1}100%{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.jv-splash{display:none}}
 .jv-top{position:relative;display:flex;justify-content:space-between;align-items:center;padding:18px 24px}
 .jv-brand{font:600 20px/1 "Cascadia Mono",Consolas,ui-monospace,monospace;letter-spacing:.42em;color:var(--acc);text-shadow:0 0 14px color-mix(in srgb,var(--acc) 60%,transparent)}
 .jv-sub{margin-top:6px;font:12px/1 "Cascadia Mono",Consolas,monospace;letter-spacing:.2em;text-transform:uppercase;color:var(--muted)}
