@@ -36,6 +36,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 
+from ultron import voice_id
 from ultron.core.paths import get_config_dir
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -495,6 +496,11 @@ def list_mics() -> list[str]:
     ]
 
 
+# "Learn my voice" opens the voice setup in the window (recording there, never by ear:
+# by ear it learned Ultron's own prompts). The server answers it and "forget my voice".
+_LEARN = re.compile(r"\b(learn|train on|record|set up|remember) my voice\b", re.I)
+
+
 class Ears:
     def __init__(self, app: UltronApp):
         self.app = app
@@ -532,6 +538,7 @@ class Ears:
 
         wake, stt = self._models()
         log.info("Ears ready")
+        voice_id.ensure_model()  # first start: fetch it now, for the voice setup
         while True:
             self.restart.clear()
             dev = pick_mic(self.app.s["mic"])
@@ -611,7 +618,7 @@ class Ears:
                 )
                 frames = [*pre, *frames]
                 pre.clear()
-                if self.is_wake(wake, audio):
+                if self.is_wake(wake, audio) and voice_id.is_owner(audio):
                     mouth.stop()
                     self.app.set_state("hearing")
                     self._hear(stream, stt, frames, noise, wake_word=True)
@@ -660,6 +667,11 @@ class Ears:
                 self.app.mouth.say("Yes, sir?")
                 self.app.conversing = True
             return
+        if not voice_id.is_owner(audio):
+            log.info("Ignored: not the owner's voice")
+            return
+        if _LEARN.search(text):
+            open_hud()
         if self.app.mouth.echo(text):
             log.info("Ignored: Ultron's own voice")
             return

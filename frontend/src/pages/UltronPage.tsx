@@ -5,6 +5,7 @@ import { History, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
 import { authHeaders, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
 import { NeuralOrb } from '../lib/neuralOrb';
+import { UltronTour, VOICE } from '../components/UltronTour';
 import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
 
 /**
@@ -88,8 +89,35 @@ const IDLE_RECORDER_RESET_MS = 12000;
 const HISTORY_LIMIT = 12;
 const FOLLOW_UP_MS = 30000; // wake word needed again after 30 s of quiet
 // Saying just one of these while Ultron talks stops it, with no reply.
+const LEARN_VOICE = /\b(learn|train on|record|set up|remember) my voice\b/i;
 const STOP_WORDS = /^\s*(ok(ay)?\s+)?((ultron|ultron)\s+)?(stop|wait|hold on|enough|shut up|quiet|ruko|bas|chup)\b[\s.!,]*(ultron|ultron|please)?[\s.!]*$/i;
 const THRESHOLDS = [0.035, 0.026, 0.018, 0.012, 0.008];
+
+type Ring = { buf: Float32Array; pos: number; rate: number; stop: () => void };
+
+/** Ask the server whether samples [from, to) of the ring are the owner talking.
+ * Raw 16-bit PCM, no encoding: the check takes ~0.3 s. Fails open. */
+async function isOwnerVoice(ring: Ring, from: number, to: number): Promise<boolean> {
+  const n = Math.min(Math.max(0, Math.floor(to - from)), ring.buf.length);
+  if (n < ring.rate * 0.8) return true; // too short to judge
+  const pcm = new Int16Array(n);
+  for (let i = 0; i < n; i++) {
+    const v = ring.buf[(Math.floor(from) + i) % ring.buf.length];
+    pcm[i] = Math.max(-1, Math.min(1, v)) * 32767;
+  }
+  try {
+    const r = await fetch(`/v1/ultron/voice/check?rate=${ring.rate}`, {
+      method: 'POST',
+      headers: authHeaders({ 'Content-Type': 'application/octet-stream' }),
+      body: pcm,
+    });
+    const d = await r.json();
+    console.info('[ultron] voice check', d.score);
+    return d.owner !== false;
+  } catch {
+    return true;
+  }
+}
 
 function loadSettings(): Settings {
   try {
@@ -209,6 +237,15 @@ export function UltronPage() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [showSettings, setShowSettings] = useState(false);
+  // First run: the setup tour (step VOICE records the owner's voice). null = closed.
+  const [tour, setTour] = useState<number | null>(() => (localStorage.getItem('ultron.toured') ? null : 0));
+  const tourRef = useRef(tour);
+  const voiceSetupSeen = useRef(-1); // -1: not polled yet
+  tourRef.current = tour;
+  const closeTour = useCallback(() => {
+    localStorage.setItem('ultron.toured', '1');
+    setTour(null);
+  }, []);
   type Action = { ts: number; channel: string; tool: string; args: string; result: string };
   const [actions, setActions] = useState<Action[] | null>(null);
   const openActions = useCallback(() => {
@@ -255,6 +292,7 @@ export function UltronPage() {
   const ctxRef = useRef<AudioContext | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const micAnalyserRef = useRef<AnalyserNode | null>(null);
+  const pcmRef = useRef<Ring | null>(null); // the last 20 s of mic audio, for the voice check
   const outAnalyserRef = useRef<AnalyserNode | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -436,16 +474,29 @@ export function UltronPage() {
     let failed = false;
     let retryMs = 0;
     let timer: number | undefined;
+    let uttFrom = -1; // where this sentence starts in the mic ring buffer
     const commit = () => {
       timer = undefined;
       const said = stripEcho(`${final} ${interim}`.replace(/\s+/g, ' ').trim());
       final = '';
       interim = '';
       setHeardLive('');
-      if (said && !isEcho(said)) heardRef.current(said);
+      const ring = pcmRef.current;
+      const from = uttFrom;
+      uttFrom = -1;
+      if (!said || isEcho(said)) return;
+      if (!ring || from < 0) return heardRef.current(said);
+      // Only the owner's voice gets answered (a no-op until a voice is learned).
+      const to = ring.pos - ring.rate * (settingsRef.current.pauseMs / 1000 - 0.3);
+      void isOwnerVoice(ring, from, to).then((ok) =>
+        ok ? heardRef.current(said) : setLog((l) => [...l, { role: 'system', text: `Ignored “${said}” (not your voice).` }]),
+      );
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     r.onresult = (e: any) => {
+      const ring = pcmRef.current;
+      // results arrive ~1 s after you start talking: start the clip that much earlier
+      if (uttFrom < 0 && ring) uttFrom = Math.max(0, ring.pos - ring.rate);
       interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const t = e.results[i][0].transcript;
@@ -456,6 +507,7 @@ export function UltronPage() {
       if (isEcho(live)) {
         final = '';
         interim = '';
+        uttFrom = -1;
         return;
       }
       netErrRef.current = 0;
@@ -590,6 +642,7 @@ export function UltronPage() {
       orbRef.current.tools = 0;
       go('thinking');
       say({ role: 'user', text });
+      if (LEARN_VOICE.test(text)) setTour(VOICE);
 
       historyRef.current.push({ role: 'user', content: text });
       // A worked example pins the persona harder than the system prompt alone:
@@ -749,11 +802,16 @@ export function UltronPage() {
   // them and the background desktop app keeps its mic off (no double answers).
   useEffect(() => {
     const tick = () => {
-      const listening = streamRef.current ? 1 : 0;
+      // While the setup records your voice the desktop app must not answer it either.
+      const listening = streamRef.current || tourRef.current !== null ? 1 : 0;
       fetch(`/v1/ultron/events?client=hud&listening=${listening}`, { headers: authHeaders() })
         .then((r) => (r.ok ? r.json() : null))
         .then((d) => {
           if (d?.look === 'humanoid' || d?.look === 'orb') setLookState(d.look);
+          // "learn my voice" said to the desktop app: open the voice setup here
+          const at = d?.voice_setup_at ?? 0;
+          if (voiceSetupSeen.current >= 0 && at > voiceSetupSeen.current) setTour(VOICE);
+          voiceSetupSeen.current = at;
           for (const ev of d?.events ?? []) {
             if (phaseRef.current === 'idle' || phaseRef.current === 'listening') void announce(ev.text);
             else say({ role: 'system', text: ev.text });
@@ -831,7 +889,30 @@ export function UltronPage() {
       await ctx.resume().catch(() => undefined); // created suspended in some browsers
       const mic = ctx.createAnalyser();
       mic.fftSize = 1024;
-      ctx.createMediaStreamSource(stream).connect(mic);
+      const src = ctx.createMediaStreamSource(stream);
+      src.connect(mic);
+      // Keep the last 20 s of raw mic audio, so the voice check gets exactly the
+      // sentence the browser ears heard. ponytail: ScriptProcessor is deprecated but
+      // needs no extra worklet file; AudioWorklet if browsers ever drop it.
+      const tap = ctx.createScriptProcessor(4096, 1, 1);
+      const mute = ctx.createGain();
+      mute.gain.value = 0;
+      const ring: Ring = {
+        buf: new Float32Array(ctx.sampleRate * 20),
+        pos: 0,
+        rate: ctx.sampleRate,
+        stop: () => (src.disconnect(), tap.disconnect()),
+      };
+      tap.onaudioprocess = (e) => {
+        const x = e.inputBuffer.getChannelData(0);
+        for (let i = 0; i < x.length; i++) ring.buf[(ring.pos + i) % ring.buf.length] = x[i];
+        ring.pos += x.length;
+      };
+      src.connect(tap);
+      tap.connect(mute);
+      mute.connect(ctx.destination);
+      pcmRef.current?.stop();
+      pcmRef.current = ring;
       streamRef.current = stream;
       micAnalyserRef.current = mic;
       vadRef.current.floor = 0.01;
@@ -846,6 +927,8 @@ export function UltronPage() {
     void stopRecorder();
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
+    pcmRef.current?.stop();
+    pcmRef.current = null;
     micAnalyserRef.current = null;
     if (phaseRef.current === 'listening') go('idle');
   }, [go, stopRecorder]);
@@ -899,6 +982,13 @@ export function UltronPage() {
   }, [actions, navigate, onCore, showSettings, shutdown]);
 
   useEffect(() => () => shutdown(), [shutdown]);
+  // The setup's sentences start with "Ultron": don't answer them.
+  useEffect(() => {
+    if (tour !== null) {
+      interrupt();
+      stopMic();
+    }
+  }, [tour, interrupt, stopMic]);
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 1000);
@@ -1207,6 +1297,7 @@ export function UltronPage() {
         </div>
       )}
 
+      {tour !== null && <UltronTour key={tour} start={tour} onClose={closeTour} />}
       {showSettings && (
         <div className="jv-scrim" onClick={() => setShowSettings(false)}>
           <aside className="jv-drawer" role="dialog" aria-label="Ultron settings" onClick={(e) => e.stopPropagation()}>
@@ -1354,6 +1445,26 @@ export function UltronPage() {
               Say “Ultron” to start (follow-ups within 30 s don’t need it)
             </label>
 
+            <fieldset>
+              <legend>Your voice</legend>
+              <button className="jv-reset" onClick={() => (setShowSettings(false), setTour(VOICE))}>
+                Record my voice
+              </button>
+              <button
+                className="jv-reset"
+                onClick={() => {
+                  // start fresh: delete the voiceprint, then record a new one
+                  void fetch('/v1/ultron/voice', { method: 'DELETE', headers: authHeaders() })
+                    .catch(() => undefined)
+                    .then(() => (setShowSettings(false), setTour(VOICE)));
+                }}
+              >
+                Reset my voice and start fresh
+              </button>
+            </fieldset>
+            <button className="jv-reset" onClick={() => (setShowSettings(false), setTour(0))}>
+              Replay the setup tour
+            </button>
             <button className="jv-reset" onClick={() => update(DEFAULTS)}>
               Reset to defaults
             </button>
@@ -1485,6 +1596,37 @@ const CSS = `
 .jv-swatches button.on{border-color:#fff}
 .jv-reset{height:44px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);cursor:pointer}
 .jv-reset:hover{color:var(--text);border-color:var(--acc)}
+.jv-tour-scrim{justify-content:center;align-items:center;z-index:20;background:rgba(0,0,0,.6)}
+.jv-tour{width:min(560px,calc(100% - 32px));max-height:calc(100% - 48px);overflow-y:auto;gap:12px;padding:24px 28px;font-size:15px;line-height:1.55;color:var(--text)}
+.jv-tour h2{margin:0;font:600 15px/1.2 "Cascadia Mono",Consolas,monospace;letter-spacing:.25em;text-transform:uppercase;color:var(--acc)}
+.jv-tour p,.jv-tour ul{margin:0;color:var(--muted)}
+.jv-tour ul{padding-left:20px;display:flex;flex-direction:column;gap:6px}
+.jv-tour b{color:var(--text)}
+.jv-tour kbd{padding:1px 6px;border:1px solid var(--line);border-radius:4px;font:12px "Cascadia Mono",Consolas,monospace}
+.jv-tour-dots{display:flex;gap:6px}
+.jv-tour-dots span{width:24px;height:4px;border-radius:2px;background:var(--line)}
+.jv-tour-dots .done{background:color-mix(in srgb,var(--acc) 50%,transparent)}
+.jv-tour-dots .on{background:var(--acc)}
+.jv-tour-count{color:var(--muted);font-size:12px;letter-spacing:.08em}
+.jv-tour-foot{display:flex;gap:10px;margin-top:8px}
+.jv-tour-foot span{flex:1}
+.jv-tour .jv-reset{padding:0 18px}
+.jv-go{border-color:var(--acc)!important;color:var(--text)!important;background:color-mix(in srgb,var(--acc) 18%,transparent)!important}
+.jv-go:disabled{opacity:.4;cursor:default}
+.jv-skills{margin:0;display:flex;flex-direction:column;gap:8px}
+.jv-skills div{display:grid;grid-template-columns:130px 1fr;gap:12px}
+.jv-skills dt{color:var(--acc);font:600 12px/1.6 "Cascadia Mono",Consolas,monospace;letter-spacing:.06em;text-transform:uppercase}
+.jv-skills dd{margin:0;color:var(--muted);font-size:14px;line-height:1.45}
+.jv-skills small{display:block;color:var(--text);font-size:13px}
+.jv-voice{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.jv-voice li{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+.jv-voice li.next{border-color:color-mix(in srgb,var(--acc) 60%,transparent)}
+.jv-voice li.rec{border-color:var(--acc);box-shadow:0 0 16px color-mix(in srgb,var(--acc) 35%,transparent)}
+.jv-voice li.ok .jv-icon{color:#4ade80}
+.jv-voice-line{flex:1;min-width:0;color:var(--text)}
+.jv-voice-rec{width:100%;color:var(--acc);animation:jv-blink 1s infinite}
+.jv-voice-actions{display:flex;gap:10px}
+.jv-voice-status{min-height:1.5em;color:var(--text)!important}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @keyframes jv-rot{to{transform:rotate(360deg)}}
 @keyframes jv-blink{50%{opacity:.35}}

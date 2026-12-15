@@ -16,6 +16,7 @@ import logging
 import os
 import re
 import smtplib
+import time
 from datetime import datetime
 from email.header import decode_header, make_header
 from email.message import EmailMessage
@@ -700,7 +701,34 @@ _FILLER = re.compile(
     re.I,
 )
 _N = r"(\d{1,3})\s*(%|percent)?"
+_VOICE_SETUP = {"at": 0.0}  # the Ultron window opens its voice setup when this moves
+
+
+def _voice_setup() -> str:
+    _VOICE_SETUP["at"] = time.time()
+    return "Opening the voice setup. Read each sentence on screen when you're ready."
+
+
+def _forget_voice() -> str:
+    from ultron import voice_id
+
+    if voice_id.forget():
+        return "Done. I'll answer any voice again."
+    return "I haven't learned your voice yet, so there's nothing to forget."
+
+
 _INSTANT: list[tuple[re.Pattern[str], Any]] = [
+    (
+        re.compile(r"(please )?(forget|delete|reset) my voice( please)?[.!]?", re.I),
+        lambda m: _forget_voice(),
+    ),
+    (
+        re.compile(
+            r"(please )?(learn|train on|record|set up|remember) my voice( please)?[.!]?",
+            re.I,
+        ),
+        lambda m: _voice_setup(),
+    ),
     (
         re.compile(
             r"(what('?s| is) the )?time( is it)?( now)?|what time is it( now)?|time kya hai",
@@ -1231,6 +1259,82 @@ def ultron_sentinel(request: Request, on: bool = True) -> dict[str, Any]:
     return sentinel_mode.presence()
 
 
+@ultron_router.get("/v1/ultron/voice")
+def ultron_voice(request: Request) -> dict[str, Any]:
+    """Voice ID state for the setup screen: learned yet, and the lines to read."""
+    _check(request)
+    from ultron import voice_id
+
+    return {"enrolled": voice_id.PRINT.exists(), "lines": voice_id.LINES}
+
+
+@ultron_router.post("/v1/ultron/voice")
+async def ultron_voice_learn(request: Request) -> dict[str, Any]:
+    """Learn the owner's voice from the recorded lines (multipart, one file each)."""
+    _check(request)
+    import asyncio
+    import io
+
+    from faster_whisper.audio import decode_audio
+
+    from ultron import voice_id
+
+    form = await request.form()
+    files = [f for f in form.values() if hasattr(f, "read")][:5]
+    clips = []
+    for f in files:
+        data = await f.read()
+        if len(data) > 5_000_000:
+            raise HTTPException(status_code=413, detail="Recording too long")
+        clips.append(await asyncio.to_thread(decode_audio, io.BytesIO(data)))
+    short = sum(len(c) < voice_id.SR * 1.5 for c in clips)
+    if len(clips) < 3 or short:
+        raise HTTPException(
+            status_code=400, detail="Need 3 recordings of at least 1.5 seconds"
+        )
+    if not await asyncio.to_thread(voice_id.ensure_model):
+        raise HTTPException(status_code=503, detail="Voice model unavailable")
+    await asyncio.to_thread(voice_id.enroll, clips)
+    return {"enrolled": True}
+
+
+@ultron_router.post("/v1/ultron/voice/check")
+async def ultron_voice_check(request: Request, rate: int = 16000) -> dict[str, Any]:
+    """Is this the owner talking? Body: raw 16-bit mono PCM at `rate` Hz (no decoding,
+    so it's fast: the window checks each sentence its browser ears heard)."""
+    _check(request)
+    import asyncio
+
+    import numpy as np
+
+    from ultron import voice_id
+
+    if not voice_id.active():
+        return {"owner": True, "score": None}
+    body = await request.body()
+    if not 8000 <= rate <= 96000 or len(body) > rate * 2 * 30:
+        raise HTTPException(status_code=413, detail="Clip too long")
+    pcm = np.frombuffer(body[: len(body) // 2 * 2], np.int16).astype(np.float32)
+    clip = np.interp(  # resample to 16 kHz
+        np.arange(0, len(pcm), rate / voice_id.SR), np.arange(len(pcm)), pcm / 32768
+    ).astype(np.float32)
+    try:
+        score = await asyncio.to_thread(voice_id.score, clip)
+    except Exception:  # a broken model must never make Ultron deaf
+        logger.warning("Voice check failed", exc_info=True)
+        score = None
+    owner = score is None or score >= voice_id.THRESHOLD
+    return {"owner": owner, "score": score}
+
+
+@ultron_router.delete("/v1/ultron/voice")
+def ultron_voice_forget(request: Request) -> dict[str, Any]:
+    _check(request)
+    from ultron import voice_id
+
+    return {"forgot": voice_id.forget()}
+
+
 @ultron_router.get("/v1/ultron/presence")
 def ultron_presence(request: Request) -> dict[str, Any]:
     """The saved look and the desktop app's voice state, for the Ultron window."""
@@ -1271,6 +1375,7 @@ def ultron_events(
         "events": assistant_tools.pop_events() if take else [],
         "hud_listening": _time.time() - assistant_tools._HUD_LISTENING["at"] < 8,
         "look": sentinel_mode.look(),
+        "voice_setup_at": _VOICE_SETUP["at"],
     }
 
 

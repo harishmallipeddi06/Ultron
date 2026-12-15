@@ -7,7 +7,8 @@
 ### Your own voice AI assistant, running on your PC, for $0.
 
 Say **"Ultron"**. Ask anything. Get a spoken answer in under a second.<br>
-Free cloud models when they're faster, a local model when you're offline, and your data stays on your machine.
+Free cloud models when they're faster, a local model when you're offline, and your data stays on your machine.<br>
+**It knows your voice:** Ultron answers only you. Not the TV, not a video, not a guest, not its own voice.
 
 [![Stars](https://img.shields.io/github/stars/codeWithNitish01/OpenUltron?style=social)](https://github.com/codeWithNitish01/OpenUltron/stargazers)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
@@ -36,11 +37,13 @@ Most "personal" assistants send every word you say to someone else's server and 
 | Works offline | No | **Yes**, falls back to Ollama automatically |
 | Screen reading | Uploads screenshots | **Local vision model**, screenshots never leave |
 | Your name / identity | Sent to the model | **Kept on your PC**, swapped in after the reply |
+| Who it obeys | Anyone in the room, even a YouTube video saying the wake word | **Only your voice** (voiceprint learned on your PC, never uploaded) |
 | Risky actions (send email, shutdown) | Often just happen | **Held until you say "yes"** |
 | Open source | No | **Apache 2.0** |
 
 ## Features
 
+- 🔐 **Voice ID: it only listens to you.** On first start Ultron asks you to read three short sentences and learns your voice. After that it ignores every other voice: the TV, a video, a guest, a voice note someone plays, and its own speakers. Nobody can take over your assistant by talking to it. The voiceprint is a small file in `~/.openjarvis`, made by a local model, and never leaves your PC. Say "learn my voice" to redo it, or "forget my voice" to turn it off (both are also in Settings → Your voice).
 - 🎙️ **Hands-free voice.** Offline "Ultron" wake word + faster-whisper speech-to-text, a deep metallic voice (Edge neural TTS, or fully offline SAPI).
 - 🔴 **Floating orb + holographic HUD.** An always-on-top neural orb on your desktop, and a full-screen sci-fi HUD with live transcript at `/ultron`.
 - 🧠 **A neural orb that shows its work.** The HUD's core is a live WebGL2 dust cloud: it ripples as you talk, folds tighter the harder Ultron thinks, spins two rings while a tool runs and pulses as it speaks. Open `/ultron?orbdemo` to tour every state; Settings → Core switches back to the classic sphere.
@@ -338,6 +341,8 @@ Open Ultron is a derivative work used under the [Apache License 2.0](LICENSE); t
       url={https://arxiv.org/abs/2605.17172},
 }
 ```
+
+Voice ID uses the [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 speaker model trained on VoxCeleb ([model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM), CC BY 4.0), run locally with onnxruntime.
 
 Ultron is an independent project and is not affiliated with or endorsed by the OpenJarvis authors, NVIDIA, OpenRouter or OmniRoute.
 
