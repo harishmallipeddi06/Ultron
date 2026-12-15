@@ -15,13 +15,16 @@ def test_features_and_pass_through_when_off(tmp_path, monkeypatch):
 def test_model_download_rejects_wrong_file(tmp_path, monkeypatch):
     monkeypatch.setattr(voice_id, "DIR", tmp_path)
     monkeypatch.setattr(voice_id, "MODEL", tmp_path / "m.onnx")
-    fake = lambda url, dest: __import__("pathlib").Path(dest).write_bytes(b"junk")  # noqa: E731
-    monkeypatch.setattr("urllib.request.urlretrieve", fake)
+    junk = type("R", (), {"content": b"junk", "raise_for_status": lambda self: None})
+    monkeypatch.setattr("httpx.get", lambda *a, **k: junk())
     assert not voice_id.ensure_model()
     assert not voice_id.MODEL.exists() and not list(tmp_path.iterdir())
 
 
 def test_voice_routes_and_forget_command(tmp_path, monkeypatch):
+    import pytest
+
+    pytest.importorskip("faster_whisper")  # the voice extra; CI's base install lacks it
     import io
     import wave
 

@@ -78,12 +78,15 @@ def ensure_model() -> bool:
     if MODEL.exists():
         return True
     import hashlib
-    import urllib.request
+
+    import httpx
 
     try:
         DIR.mkdir(parents=True, exist_ok=True)
         tmp = MODEL.with_suffix(".part")
-        urllib.request.urlretrieve(URL, tmp)
+        r = httpx.get(URL, follow_redirects=True, timeout=120)
+        r.raise_for_status()
+        tmp.write_bytes(r.content)
         if hashlib.sha256(tmp.read_bytes()).hexdigest() != SHA256:
             tmp.unlink()
             log.warning("Voice model download didn't match its checksum")
