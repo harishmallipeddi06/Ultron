@@ -1312,7 +1312,9 @@ async def ultron_voice_check(request: Request, rate: int = 16000) -> dict[str, A
     if not voice_id.active():
         return {"owner": True, "score": None}
     if not 8000 <= rate <= 96000:
-        raise HTTPException(status_code=400, detail="Sample rate must be between 8000 and 96000 Hz")
+        raise HTTPException(
+            status_code=400, detail="Sample rate must be between 8000 and 96000 Hz"
+        )
 
     max_bytes = rate * 2 * 30  # 16-bit mono PCM, at most 30 seconds
     content_length = request.headers.get("content-length")
@@ -1321,7 +1323,9 @@ async def ultron_voice_check(request: Request, rate: int = 16000) -> dict[str, A
             if int(content_length) > max_bytes:
                 raise HTTPException(status_code=413, detail="Clip too long")
         except ValueError:
-            raise HTTPException(status_code=400, detail="Invalid Content-Length") from None
+            raise HTTPException(
+                status_code=400, detail="Invalid Content-Length"
+            ) from None
 
     # Do not call request.body(): it buffers the entire upload before a size
     # check, allowing an oversized request to consume unbounded memory.
