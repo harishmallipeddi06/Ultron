@@ -50,6 +50,9 @@ Most "personal" assistants send every word you say to someone else's server and 
 - 🤖 **Two looks: the orb OR a humanoid.** Prefer a face to a sphere? Switch to the **humanoid**, a full-screen Sentinel hologram that listens, thinks and speaks with the same states. Say *"Ultron, humanoid mode"* (or *"back to the orb"*), or pick it in Settings → Look. Your choice is remembered.
 
   <img src="assets/ultron-looks.png" alt="The Ultron HUD side by side: the red neural orb on the left, the humanoid Sentinel hologram on the right" width="820">
+- 🎯 **Pilot mode: Ultron drives your PC.** Say *"pilot mode"* (or press **PILOT** in the HUD), then tell it what to do: *"open Calculator and add 12 and 30"*. A red AI cursor flies to each button and clicks it while you watch. It reuses windows and browser tabs that are already open, asks "yes?" before anything risky, and stops the moment you press Esc twice or move your mouse. Windows only, free models.
+
+  <img src="assets/pilot-demo.gif" alt="Pilot mode: a red AI cursor clicks Calculator's buttons by itself and gets 12 + 30 = 42, then 7 × 8 = 56" width="240">
 - ⚡ **Sub-second replies.** Instant local path for time, volume, media, brightness, lock and app launching (~0.1 s, no model call). Cloud replies stream sentence by sentence.
 - 🆓 **Free cloud brain.** NVIDIA Nemotron + OpenRouter `:free` models through [OmniRoute](https://github.com/cheaper-inference/OmniRoute), with automatic fallback between them.
 - 🏠 **Local fallback.** Any [Ollama](https://ollama.com) model (default `qwen3.5:2b`, runs on a 4 GB GPU).
