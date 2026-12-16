@@ -720,6 +720,7 @@ class Ears:
             beam_size=5,
             vad_filter=True,
             initial_prompt=_STT_HINTS,
+            hotwords=os.environ.get("ULTRON_STT_HOTWORDS", "").strip() or None,
         )
         text = " ".join(seg.text for seg in segs).strip()
         text = _WAKE_PREFIX.sub("", text).strip()
