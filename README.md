@@ -47,6 +47,9 @@ Most "personal" assistants send every word you say to someone else's server and 
 - 🎙️ **Hands-free voice.** Offline "Ultron" wake word + faster-whisper speech-to-text, a deep metallic voice (Edge neural TTS, or fully offline SAPI).
 - 🔴 **Floating orb + holographic HUD.** An always-on-top neural orb on your desktop, and a full-screen sci-fi HUD with live transcript at `/ultron`.
 - 🧠 **A neural orb that shows its work.** The HUD's core is a live WebGL2 dust cloud: it ripples as you talk, folds tighter the harder Ultron thinks, spins two rings while a tool runs and pulses as it speaks. Open `/ultron?orbdemo` to tour every state; Settings → Core switches back to the classic sphere.
+- 🤖 **Two looks: the orb OR a humanoid.** Prefer a face to a sphere? Switch to the **humanoid**, a full-screen Sentinel hologram that listens, thinks and speaks with the same states. Say *"Ultron, humanoid mode"* (or *"back to the orb"*), or pick it in Settings → Look. Your choice is remembered.
+
+  <img src="assets/ultron-looks.png" alt="The Ultron HUD side by side: the red neural orb on the left, the humanoid Sentinel hologram on the right" width="820">
 - ⚡ **Sub-second replies.** Instant local path for time, volume, media, brightness, lock and app launching (~0.1 s, no model call). Cloud replies stream sentence by sentence.
 - 🆓 **Free cloud brain.** NVIDIA Nemotron + OpenRouter `:free` models through [OmniRoute](https://github.com/cheaper-inference/OmniRoute), with automatic fallback between them.
 - 🏠 **Local fallback.** Any [Ollama](https://ollama.com) model (default `qwen3.5:2b`, runs on a 4 GB GPU).
