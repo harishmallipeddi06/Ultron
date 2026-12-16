@@ -49,9 +49,9 @@ TOOLS = [
         "function": {
             "name": "browser_open",
             "description": (
-                "Open a URL in Ultron's own visible Edge window. Use this whenever the user says 'your browser' or "
-                "'Ultron browser' (or 'Ultron browser'), or when you'll read, click, type or press keys (F12) on the site afterwards. "
-                "The user signs in to sites there once, by hand."
+                "Open a URL in Ultron's OWN separate browser window (not signed in to the user's accounts). Only when "
+                "the user says 'your browser'/'Ultron browser', or for DevTools (F12). For the user's own browser "
+                "(Edge, 'my browser', a page already open) use open_website, desktop_elements and desktop_click."
             ),
             "parameters": {
                 "type": "object",

@@ -182,6 +182,7 @@ def test_ultron_brain_default_wiring_includes_optional_modules(monkeypatch) -> N
 
     monkeypatch.delenv("ULTRON_DISABLE_DESKTOP_CONTROL", raising=False)
     monkeypatch.delenv("ULTRON_DISABLE_BUGBOUNTY", raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")  # desktop control is Windows-only
 
     fake_desktop = SimpleNamespace(
         __name__="ultron.server.desktop_control",
@@ -203,6 +204,7 @@ def test_browser_devtools_presses_real_f12_when_desktop_control_on(monkeypatch) 
 
     monkeypatch.setattr(browser_control, "_last_f12", 0.0)
     monkeypatch.delenv("ULTRON_DISABLE_DESKTOP_CONTROL", raising=False)
+    monkeypatch.setattr(sys, "platform", "win32")  # desktop control is Windows-only
     pressed: list[str] = []
     fake_desktop = SimpleNamespace(focus=lambda hwnd: True, press=pressed.append)
     monkeypatch.setitem(sys.modules, "ultron.server.desktop_control", fake_desktop)

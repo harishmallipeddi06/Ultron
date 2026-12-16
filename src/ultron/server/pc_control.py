@@ -21,6 +21,22 @@ from urllib.parse import quote_plus, urlparse
 
 import psutil
 
+# site -> when open_website last opened it. ponytail: time only; a tab closed
+# within 3 minutes is "still open" until then.
+_OPENED: dict[str, float] = {}
+
+
+def _showing(site: str) -> bool:
+    """A window of the user's (not Ultron's) already shows this site, e.g. "GitHub - Edge"."""
+    try:
+        from ultron.server.desktop_control import _HWNDS, _find_hwnd
+    except Exception:  # not on Windows
+        return False
+    name = site.split(".")[0]
+    _HWNDS.pop(name, None)  # the tab may have changed since: look again
+    return len(name) > 2 and _find_hwnd(name, name) is not None
+
+
 TOOLS = [
     {
         "type": "function",
@@ -39,9 +55,9 @@ TOOLS = [
         "function": {
             "name": "open_website",
             "description": (
-                "Open a website in the USER'S OWN everyday browser just for them to look at, or search Google when given plain words. "
-                "If the user says 'your browser'/'Ultron browser', or you will need to read, click, type or press keys "
-                "(like F12) on the site, use browser_open instead."
+                "Open a website in the USER'S OWN everyday browser (Edge/Chrome, where they are signed in), or search "
+                "Google when given plain words. To read or click on that page afterwards, use desktop_elements and "
+                "desktop_click with app 'Edge' (or 'Chrome'). Never call this again for a site already open."
             ),
             "parameters": {
                 "type": "object",
@@ -281,8 +297,16 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
         if urlparse(url).scheme not in ("http", "https") or not host:
             return "That isn't a web address I can open."
         base = host.removeprefix("www.")
+        if time.monotonic() - _OPENED.get(base, -1e9) < 180 or _showing(
+            base
+        ):  # no duplicate tabs
+            return (
+                f"{host} is already open in the user's browser. Use desktop_elements and "
+                "desktop_click with app 'Edge' to read or click on it."
+            )
         if base.split(".")[0] in said.lower() or base in said.lower():
             webbrowser.open(url)
+            _OPENED[base] = time.monotonic()
             return f"Opened {host}."
         # Not named by the user: could be injected (data exfiltration via URL).
         return {

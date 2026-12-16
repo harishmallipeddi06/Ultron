@@ -136,9 +136,20 @@ def active() -> bool:
     return MODEL.exists() and _owner() is not None
 
 
+def _speech_seconds(audio: np.ndarray) -> float:
+    """Seconds of actual voice: a short "yes" in a 1.5 s clip is mostly silence, and
+    judging the silence rejected the owner. ponytail: 20 ms frames above 15% of the
+    loudest frame; a VAD model if this misjudges noisy rooms."""
+    frames = audio[: len(audio) // 320 * 320].reshape(-1, 320)
+    if not len(frames):
+        return 0.0
+    rms = np.sqrt((frames.astype(np.float64) ** 2).mean(axis=1))
+    return float((rms > 0.15 * rms.max()).sum() * 0.02) if rms.max() > 0 else 0.0
+
+
 def score(audio: np.ndarray) -> float | None:
     """Similarity to the owner (about -1..1), or None when it can't be judged."""
-    if not active() or len(audio) < MIN_SECONDS * SR:
+    if not active() or _speech_seconds(audio) < MIN_SECONDS:
         return None
     return float(embed(audio) @ _owner())
 

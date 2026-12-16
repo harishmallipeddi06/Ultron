@@ -199,21 +199,35 @@ def ensure_services() -> None:
             port,
             HUD_PORT,
         )
-    api_up = _port_open(port)
-    if not api_up or not _is_hud(HUD_PORT):  # API up but HUD down: start the HUD only
-        log.info("Starting Ultron %s", "HUD" if api_up else "server")
+    # The server runs straight from Ultron's own Python: `ultron gui` would start it
+    # through `uv`, which isn't installed everywhere ("uv is required"), so the HUD
+    # alone goes through `ultron gui --no-server`.
+    if not _port_open(port):
+        log.info("Starting Ultron server")
+        _CHILDREN.append(
+            subprocess.Popen(
+                [str(ROOT / ".venv" / "Scripts" / "python.exe"), "-m", "ultron.cli"]
+                + ["serve", "--port", str(port)],
+                cwd=ROOT,
+                stdout=out,
+                stderr=out,
+                creationflags=NOWIN,
+            )
+        )
+    if not _is_hud(HUD_PORT):
+        log.info("Starting Ultron HUD")
         _CHILDREN.append(
             subprocess.Popen(
                 [
                     str(ROOT / ".venv" / "Scripts" / "ultron.exe"),
                     "gui",
                     "--no-browser",
+                    "--no-server",
                     "--api-port",
                     str(port),
                     "--frontend-port",
                     str(HUD_PORT),
-                ]
-                + (["--no-server"] if api_up else []),
+                ],
                 cwd=ROOT,
                 stdout=out,
                 stderr=out,
@@ -225,6 +239,26 @@ def ensure_services() -> None:
             return
         time.sleep(1)
     log.warning("Services did not come up in time")
+
+
+def stop_server() -> None:
+    """Stop Ultron's own server on its port (to load new code), whoever started it."""
+    import psutil
+
+    port = int(API.rsplit(":", 1)[1])
+    for c in psutil.net_connections("tcp"):
+        if c.laddr and c.laddr.port == port and c.status == "LISTEN" and c.pid:
+            try:
+                proc = psutil.Process(c.pid)
+                if "ultron.cli" in " ".join(proc.cmdline()):  # never another app's
+                    for parent in proc.parents():  # the venv launcher above it
+                        if "ultron.cli" in " ".join(parent.cmdline()):
+                            parent.terminate()
+                    for child in proc.children(recursive=True):  # e.g. a self-dev agent
+                        child.terminate()
+                    proc.terminate()
+            except psutil.Error:
+                pass
 
 
 def stop_services() -> None:
@@ -295,6 +329,13 @@ def is_echo(heard: str, said: list[str]) -> bool:
     """Most of what was heard is words Ultron just spoke."""
     words, spoken = _words(heard), set(_words(" ".join(said)))
     return len(words) >= 2 and sum(w in spoken for w in words) >= 0.7 * len(words)
+
+
+def is_barge_in(heard: str, said: list[str]) -> bool:
+    """The user talking over Ultron: 3+ real words, under 30% of them its own. Whisper
+    invents words from short noise ("I'm sorry, I'm sorry"), so two isn't enough."""
+    words, spoken = _words(heard), set(_words(" ".join(said)))
+    return len(words) >= 3 and sum(w in spoken for w in words) < 0.3 * len(words)
 
 
 class Mouth:
@@ -527,7 +568,7 @@ class Ears:
         return wake, stt
 
     @staticmethod
-    def is_wake(wake, audio: np.ndarray) -> bool:
+    def burst_text(wake, audio: np.ndarray) -> str:
         segs, _ = wake.transcribe(
             audio,
             language="en",
@@ -536,9 +577,8 @@ class Ears:
             without_timestamps=True,
         )
         heard = " ".join(seg.text for seg in segs)
-        hit = bool(_WAKE_ANY.search(heard))
-        log.info("Wake check: %r -> %s", heard.strip()[:80], "WAKE" if hit else "no")
-        return hit
+        log.info("Burst: %r", heard.strip()[:80])
+        return heard
 
     def run(self) -> None:
         import sounddevice as sd
@@ -625,10 +665,23 @@ class Ears:
                 )
                 frames = [*pre, *frames]
                 pre.clear()
-                if self.is_wake(wake, audio) and voice_id.is_owner(audio):
+                heard = self.burst_text(wake, audio)
+                if _WAKE_ANY.search(heard) and voice_id.is_owner(audio):
                     mouth.stop()
                     self.app.set_state("hearing")
                     self._hear(stream, stt, frames, noise, wake_word=True)
+                elif (
+                    mouth.speaking
+                    and is_barge_in(
+                        heard, [t for at, t in mouth.said if time.time() - at < 20]
+                    )
+                    and voice_id.is_owner(audio)
+                ):
+                    # You talked over Ultron: stop and listen, no wake word needed.
+                    log.info("Barge-in")
+                    mouth.stop()
+                    self.app.set_state("hearing")
+                    self._hear(stream, stt, frames, noise, wake_word=False)
             else:
                 pre.append(chunk)
                 noise = noise * 0.98 + level * 0.02 if not mouth.speaking else noise
@@ -707,8 +760,36 @@ EDGE = next(
 )
 
 
+def _hud_window() -> int:
+    """The open HUD app window (Edge, titled just "Ultron"), or 0."""
+    from ctypes import wintypes
+
+    user32, found = ctypes.windll.user32, []
+
+    def check(hwnd, _):
+        title, cls = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(64)
+        user32.GetWindowTextW(hwnd, title, 64)
+        user32.GetClassNameW(hwnd, cls, 64)
+        if title.value == "Ultron" and cls.value == "Chrome_WidgetWin_1":
+            found.append(hwnd)
+        return True
+
+    proc = ctypes.WINFUNCTYPE(ctypes.c_bool, wintypes.HWND, wintypes.LPARAM)(check)
+    user32.EnumWindows(proc, 0)
+    return found[0] if found else 0
+
+
 def open_hud() -> None:
-    """Open the HUD in its own app window (no tabs, no address bar) once the web server is up."""
+    """Open the HUD in its own app window (no tabs, no address bar) once the web server
+    is up, or bring the one already open to the front."""
+    if hwnd := _hud_window():
+        user32 = ctypes.windll.user32
+        user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+        # Windows only lets a background app raise a window right after a key press.
+        user32.keybd_event(0x12, 0, 0, 0)  # Alt down
+        user32.keybd_event(0x12, 0, 2, 0)  # Alt up
+        user32.SetForegroundWindow(hwnd)
+        return
 
     def go():
         # Wait for Ultron's own HUD. Another app (e.g. a different vite site) may hold
@@ -719,7 +800,9 @@ def open_hud() -> None:
             ports = [int(env)] if env.isdigit() else range(5173, 5183)
             port = next((p for p in ports if _is_hud(p)), None)
             if port:
-                url = f"http://localhost:{port}/ultron"
+                url = (
+                    f"http://localhost:{port}/ultron?app=1"  # app=1: the page can float
+                )
                 break
             time.sleep(1)
         if EDGE:  # fixed exe paths, arg lists, no shell (semgrep false positive)
@@ -731,6 +814,43 @@ def open_hud() -> None:
             webbrowser.open(url)
 
     threading.Thread(target=go, daemon=True, name="ultron-open-hud").start()
+
+
+_HUD_RECT: list[int] = []  # where the HUD window was before it floated
+
+
+def float_hud(on: bool) -> None:
+    """Vision mode while Ultron works on the PC: shrink the HUD window to a small camera
+    that stays on top of every app (drag it by its title bar), then put it back."""
+    from ctypes import wintypes
+
+    user32, hwnd = ctypes.windll.user32, _hud_window()
+    if not hwnd or on == bool(_HUD_RECT):
+        return
+    flags = 0x0010 | 0x0040  # SWP_NOACTIVATE | SWP_SHOWWINDOW: never steal focus
+    pos = (
+        ctypes.WINFUNCTYPE(  # typed, so HWND_TOPMOST (-1) reaches Windows as a pointer
+            wintypes.BOOL,
+            wintypes.HWND,
+            wintypes.HWND,
+            *[ctypes.c_int] * 4,
+            wintypes.UINT,
+        )(("SetWindowPos", user32))
+    )
+    if on:
+        r = wintypes.RECT()
+        user32.GetWindowRect(hwnd, ctypes.byref(r))
+        _HUD_RECT[:] = [r.left, r.top, r.right - r.left, r.bottom - r.top]
+        user32.ShowWindow(hwnd, 4)  # SW_SHOWNOACTIVATE: un-maximize first
+        work = wintypes.RECT()
+        user32.SystemParametersInfoW(0x30, 0, ctypes.byref(work), 0)  # SPI_GETWORKAREA
+        k = user32.GetDpiForSystem() / 96
+        w, h = round(400 * k), round(290 * k)
+        x, y = work.right - w - round(16 * k), work.bottom - h - round(16 * k)
+        pos(hwnd, -1, x, y, w, h, flags)  # HWND_TOPMOST
+    else:
+        pos(hwnd, -2, *_HUD_RECT, flags)  # HWND_NOTOPMOST
+        _HUD_RECT.clear()
 
 
 def orb_frames(state: str, size: int):
@@ -926,6 +1046,7 @@ class UltronApp:
     }
 
     def __init__(self):
+        self.started = time.time()
         self.s = load_settings()
         self.mouth = Mouth(self.s)
         self.brain = Brain(self.mouth)
@@ -955,12 +1076,17 @@ class UltronApp:
 
     def _events(self) -> None:
         """Speak reminders / morning brief and pause while the HUD listens."""
+        vision = False
         while True:
             try:
                 d = httpx.get(
                     f"{API}/v1/ultron/events", params={"client": "desktop"}, timeout=5
                 ).json()
                 self.hud_listening = bool(d.get("hud_listening"))
+                vision = bool(d.get("vision_on"))
+                float_hud(vision and bool(d.get("vision_mini")))
+                if d.get("restart_at", 0) > self.started:  # "Ultron, restart yourself"
+                    self._restart()
                 for ev in d.get("events", []):
                     if (
                         time.time() - ev.get("ts", 0) < 600
@@ -970,7 +1096,19 @@ class UltronApp:
                             self.icon.notify(ev["text"][:250], "Ultron")
             except Exception:
                 pass
-            time.sleep(4)
+            time.sleep(1 if vision else 4)  # the float follows the HUD quickly
+
+    def _restart(self) -> None:
+        """Finish speaking, stop the services this app started, and exit: the watchdog
+        starts a fresh copy, which starts the server again on the current code.
+        ponytail: a server this app didn't start keeps running its old code."""
+        end = time.time() + 15
+        while self.mouth.speaking and time.time() < end:
+            time.sleep(0.2)
+        log.info("Restarting on request")
+        stop_services()
+        stop_server()
+        os._exit(3)  # nonzero: the watchdog restarts us
 
     def _toggle(self, key: str):
         def fn(_icon, _item):
@@ -1026,6 +1164,12 @@ class UltronApp:
                 checked=lambda _i: autostart_on(),
             ),
             pystray.Menu.SEPARATOR,
+            Item(
+                "Support Ultron",
+                lambda *_: webbrowser.open(
+                    "https://github.com/codeWithNitish01/OpenUltron#support-ultron"
+                ),
+            ),
             Item("Quit Ultron", self.quit),
         )
 
@@ -1082,7 +1226,6 @@ def watchdog() -> None:
         if len(crashes) > 5:  # crashing over and over: stop instead of looping forever
             log.error("Ultron desktop keeps crashing; giving up")
             return
-        args = [a for a in args if a != "--open"]  # the window is already open
         time.sleep(3)
 
 
@@ -1109,8 +1252,7 @@ def main() -> None:
     except Exception:
         pass
     load_env()
-    if "--open" in sys.argv:
-        open_hud()
+    open_hud()  # always show the window with the orb, also after a restart
     try:
         UltronApp().run()
     except Exception:

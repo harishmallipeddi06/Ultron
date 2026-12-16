@@ -16,12 +16,12 @@ def approved(monkeypatch):
     """Run one "yes" turn against a pending action; returns the approval calls."""
     calls = []
 
-    def chat_stream(_convo):
+    def chat_stream(_convo, *a, **k):
         yield "Yes what?"
         return {"content": "Yes what?"}
 
-    monkeypatch.setattr(ultron_brain, "_instant", lambda conv, said: None)
-    monkeypatch.setattr(ultron_brain, "_prefetch", lambda conv, said: None)
+    monkeypatch.setattr(ultron_brain, "_instant", lambda *a: None)
+    monkeypatch.setattr(ultron_brain, "_prefetch", lambda *a: None)
     monkeypatch.setattr(ultron_brain, "_chat_stream", chat_stream)
     monkeypatch.setattr(
         ultron_brain, "_approved", lambda *a: calls.append(a) or "Done."

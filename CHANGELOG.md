@@ -8,6 +8,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+**Vision mode.** Press **Vision mode** (under the core or the eye in the top bar) or
+say "Ultron, vision mode", and your webcam fills the HUD. Show Ultron anything and
+ask: calories in your food, whether the chicken is cooked, how your makeup looks,
+what a product is and where it is cheapest. Each question sends one frame (never a
+video, never saved) to NVIDIA's free Nemotron VL model, with OpenRouter and your
+local model as backups, and the brain answers with its usual tools. When Ultron
+starts driving the PC (browser, apps, clicks), the camera shrinks to a small
+draggable window that stays on top, like a Teams call. Hand, face and body tracking
+(Google MediaPipe) is drawn over the video and runs on your PC in a sandboxed frame;
+hold up an open palm to make Ultron stop talking. "Exit vision mode" turns the
+camera off.
+
+**Phone pairing on the PC** (`src/ultron/phone_link.py`). Settings → Phone →
+**Pair my phone** makes a pairing key in `~/.openjarvis/phone.key`. Requests
+from off the PC are refused on every route unless they carry it, including ones
+relayed by `tailscale serve`. Pairing and unpairing work only on the PC itself.
+**Unpair all phones** locks every phone out at once.
+
+**Shared chat history** (`GET`/`POST /v1/ultron/history`). The PC and the phone
+both append each exchange to `~/.openjarvis/ultron_history.jsonl`, and the HUD
+opens where you left off. Each line has an id, so a retried upload is stored
+once.
+
+### Fixed
+
+- The HUD skipped speaking sentences written only in Hindi (Devanagari) script.
+
 ## [1.1.0] - 2026-12-14 · Neural orb
 
 ### Added
