@@ -75,7 +75,7 @@ def test_brain_falls_back_to_the_combo_when_its_model_fails(monkeypatch):
     asked = []
 
     @contextlib.contextmanager
-    def fake_stream(method, url, json, timeout):
+    def fake_stream(method, url, json, timeout, headers=None):
         asked.append(json["model"])
         if json["model"] == "some/other-model":
             raise b.httpx.ConnectError("down")

@@ -39,6 +39,49 @@ CLOUD_MODEL = "ultron-free"
 # ponytail: measured 2026-12-15 on replayed real requests: Nemotron Super only *said* it
 # was acting, MiniMax M3.1 acted right but took ~60 s a command. The combo stays.
 BRAIN_MODEL = os.environ.get("ULTRON_BRAIN_MODEL", CLOUD_MODEL)
+# Any OpenAI-compatible provider instead of OmniRoute: ULTRON_PROVIDER=gemini and its
+# key in ~/.openjarvis/cloud-keys.env (ULTRON_BRAIN_MODEL picks another model).
+# ponytail: one provider at a time; failover across providers is OmniRoute's job (#50).
+PROVIDERS = {  # name: (OpenAI-compatible base URL, key name, default model)
+    # Defaults checked 2026-12-16; models come and go, so ULTRON_BRAIN_MODEL overrides.
+    "openai": ("https://api.openai.com/v1", "OPENAI_API_KEY", "gpt-6-luna"),
+    "gemini": (
+        "https://generativelanguage.googleapis.com/v1beta/openai",
+        "GEMINI_API_KEY",
+        "gemini-3.8-flash",
+    ),
+    "claude": ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", "claude-haiku-5-5"),
+    "glm": ("https://api.z.ai/api/paas/v4", "ZAI_API_KEY", "glm-5.3-flash"),
+    "deepseek": ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek-chat"),
+    "openrouter": (
+        "https://openrouter.ai/api/v1",
+        "OPENROUTER_API_KEY",
+        "nvidia/nemotron-3.5-lightning:free",
+    ),
+    "nvidia": (
+        "https://integrate.api.nvidia.com/v1",
+        "NVIDIA_API_KEY",
+        "nvidia/nemotron-3.5-lightning-30b-a3b",
+    ),
+    "custom": ("", "ULTRON_API_KEY", ""),  # any other: set ULTRON_API_BASE too
+}
+
+
+def _endpoint(model: str) -> tuple[str, dict[str, str], str]:
+    """(chat URL, headers, model): OmniRoute, or the provider ULTRON_PROVIDER names."""
+    name = os.environ.get("ULTRON_PROVIDER", "").strip().lower()
+    if name not in PROVIDERS:
+        return f"{OMNIROUTE}/v1/chat/completions", {}, model
+    from ultron.server.cloud_router import _load_keys
+
+    base, key_name, default = PROVIDERS[name]
+    base = os.environ.get("ULTRON_API_BASE", base).rstrip("/")
+    key = os.environ.get(key_name) or _load_keys().get(key_name, "")
+    if model == CLOUD_MODEL:  # OmniRoute's combo name means nothing to a provider
+        model = default
+    return f"{base}/chat/completions", {"Authorization": f"Bearer {key}"}, model
+
+
 LOCAL_URL = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 LOCAL_MODEL = os.environ.get("OMNIROUTE_LOCAL_FALLBACK", "qwen3.5:2b")
 
@@ -493,17 +536,15 @@ def _local(messages: list[dict[str, Any]]) -> dict[str, Any]:
 
 def _chat(messages: list[dict[str, Any]], tools: bool) -> dict[str, Any]:
     """One non-streamed completion: cloud combo first, local model as backup."""
-    body: dict[str, Any] = {
-        "model": CLOUD_MODEL,
-        "messages": messages,
-        "max_tokens": 700,
-        "reasoning_effort": "none",
-    }
+    url, headers, model = _endpoint(CLOUD_MODEL)
+    body: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": 700}
+    if not headers:  # OmniRoute; providers differ on reasoning_effort, so only there
+        body["reasoning_effort"] = "none"
     if tools:
         body["tools"] = _tools()
     try:
         t = time.time()
-        r = httpx.post(f"{OMNIROUTE}/v1/chat/completions", json=body, timeout=60)
+        r = httpx.post(url, json=body, headers=headers, timeout=60)
         r.raise_for_status()
         data = r.json()
         _BRAIN.update(model=data.get("model", ""), ms=int((time.time() - t) * 1000))
@@ -523,8 +564,9 @@ def _chat_stream(  # -> Generator[str, None, dict]
 ):
     """Streamed completion with tools: yields text deltas, returns the full
     message (content + tool_calls). The combo, then the local model, if it fails first."""
+    url, headers, model_id = _endpoint(model)
     body = {
-        "model": model,
+        "model": model_id,
         "messages": messages,
         "max_tokens": 2000 if effort else 700,  # thinking counts toward the limit
         "reasoning_effort": effort or os.environ.get("ULTRON_BRAIN_EFFORT", "none"),
@@ -534,12 +576,17 @@ def _chat_stream(  # -> Generator[str, None, dict]
         "stream": True,
         "tools": _tools(own_browser),
     }
+    if headers:  # a provider directly: some reject reasoning_effort
+        body.pop("reasoning_effort")
+        if "api.openai.com" in url:  # OpenAI's GPT-6 models refuse a temperature
+            body.pop("temperature")
     content, calls, t = "", {}, time.time()
     try:
         with httpx.stream(
             "POST",
-            f"{OMNIROUTE}/v1/chat/completions",
+            url,
             json=body,
+            headers=headers,
             timeout=httpx.Timeout(60, read=20),  # a stalled model hands over sooner
         ) as r:
             r.raise_for_status()

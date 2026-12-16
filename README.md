@@ -160,6 +160,28 @@ OmniRoute is a local OpenAI-compatible gateway. Ultron sends every chat to it, a
 
 Using a different combo name? Set `OMNIROUTE_MODELS=<name>`.
 
+### Or skip OmniRoute: use Gemini, OpenAI, Claude, GLM or any other AI directly
+
+Put two lines in your keys file (step 5) and Ultron talks to that provider itself:
+
+```ini
+ULTRON_PROVIDER=gemini
+GEMINI_API_KEY=your-key
+```
+
+| `ULTRON_PROVIDER` | Key name | Default model |
+|---|---|---|
+| `gemini` | `GEMINI_API_KEY` ([Google AI Studio](https://aistudio.google.com/apikey)) | `gemini-3.8-flash` |
+| `openai` | `OPENAI_API_KEY` | `gpt-6-luna` |
+| `claude` | `ANTHROPIC_API_KEY` | `claude-haiku-5-5` |
+| `glm` | `ZAI_API_KEY` ([Z.ai](https://z.ai)) | `glm-5.3-flash` |
+| `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
+| `openrouter` | `OPENROUTER_API_KEY` | `nvidia/nemotron-3.5-lightning:free` |
+| `nvidia` | `NVIDIA_API_KEY` | `nvidia/nemotron-3.5-lightning-30b-a3b` |
+| `custom` | `ULTRON_API_KEY`, plus `ULTRON_API_BASE=https://…/v1` | set `ULTRON_BRAIN_MODEL` |
+
+`custom` covers any other OpenAI-compatible service (Groq, Mistral, Together, LM Studio and so on). `ULTRON_BRAIN_MODEL=<model>` picks another model from your provider. If the provider fails, Ultron falls back to your local Ollama model. One provider at a time: for automatic failover between several, use OmniRoute.
+
 ---
 
 ## 5. Your keys file

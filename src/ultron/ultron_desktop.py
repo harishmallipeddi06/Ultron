@@ -168,7 +168,9 @@ def _api_port() -> int:
 
 
 def _uses_local_omniroute() -> bool:
-    """False when OMNIROUTE_URL points somewhere else than the local OmniRoute."""
+    """False when OMNIROUTE_URL points elsewhere or ULTRON_PROVIDER skips OmniRoute."""
+    if os.environ.get("ULTRON_PROVIDER"):
+        return False
     url = urlparse(os.environ.get("OMNIROUTE_URL", "http://127.0.0.1:20128"))
     return url.hostname in ("127.0.0.1", "localhost", "::1") and url.port == 20128
 
