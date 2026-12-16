@@ -16,6 +16,7 @@ from __future__ import annotations
 import ctypes
 import ctypes.wintypes as w
 import functools
+import math
 import re
 import time
 from typing import Any, NamedTuple
@@ -216,9 +217,60 @@ def press(combo: str) -> None:
         _user32.keybd_event(vk, 0, 2, 0)
 
 
+GLIDE = (
+    False  # Pilot mode: the pointer flies to its target so the user sees where it acts
+)
+
+
+# Pilot's floating cursor (drawn by pilot_cursor): where it is and what it shows.
+CURSOR: dict[str, Any] = {
+    "x": 0.0,
+    "y": 0.0,
+    "state": "idle",
+    "verb": "",
+    "label": "",
+    "step": 0,
+    "typed": "",
+    "target": None,
+    "target_t": 0.0,
+    "click_t": 0.0,
+    "hidden": False,
+    "linger": 0.0,
+}
+
+
+def aim(el: Any) -> None:
+    """Pilot: lock the cursor's brackets onto a control before acting on it."""
+    if GLIDE and el.w and el.h:
+        CURSOR.update(
+            target=(el.x - el.w / 2, el.y - el.h / 2, el.x + el.w / 2, el.y + el.h / 2),
+            target_t=time.time(),
+        )
+
+
+def _glide(x: int, y: int) -> None:
+    """Fly the pointer and Pilot's cursor to (x, y) on a short arc: 250-450 ms."""
+    from ultron.cursor_render import flight
+
+    pt = (ctypes.c_long * 2)()
+    _user32.GetCursorPos(pt)
+    p0 = (pt[0], pt[1])
+    ms = 250 + min(200, math.dist(p0, (x, y)) / 5)
+    CURSOR["state"] = "flying"
+    steps = 30
+    for i in range(1, steps + 1):
+        px, py = flight(p0, (x, y), i / steps)
+        CURSOR.update(x=px, y=py)
+        _user32.SetCursorPos(int(px), int(py))
+        time.sleep(ms / 1000 / steps)
+
+
 def click_at(x: int, y: int, *, double: bool = False, right: bool = False) -> None:
     """Move the real mouse to screen point (x, y) and click."""
     down, up = (0x0008, 0x0010) if right else (0x0002, 0x0004)
+    if GLIDE:
+        _glide(int(x), int(y))
+        CURSOR.update(x=x, y=y, state="click", click_t=time.time())
     _user32.SetCursorPos(int(x), int(y))
     time.sleep(0.05)
     for _ in range(2 if double else 1):
@@ -246,6 +298,8 @@ def type_text(text: str) -> None:
         _fields_ = [("type", w.DWORD), ("u", _U)]
 
     for ch in text:
+        if GLIDE:  # Pilot's chip shows the text as it goes in
+            CURSOR.update(state="typing", typed=CURSOR["typed"] + ch)
         if ch == "\n":
             press("enter")
             continue
@@ -265,21 +319,51 @@ def _window(app: str) -> Any:
     want = (app or "").lower().strip().removesuffix(".exe")
     if not want or want in {"active", "current", "this"}:
         return auto.ControlFromHandle(_user32.GetForegroundWindow())
-    alias = {
-        "edge": "msedge",
-        "microsoft edge": "msedge",
-        "chrome": "chrome",
-        "file explorer": "explorer",
-        "explorer": "explorer",
-        "settings": "systemsettings",
-        "vs code": "code",
-        "vscode": "code",
-        "calculator": "calculatorapp",
-        "notepad": "notepad",
-        "terminal": "windowsterminal",
-    }.get(want, want)
-    hwnd = _find_hwnd(want, alias)
+    hwnd = _find_hwnd(want, _APPS.get(want, want))
     return auto.ControlFromHandle(hwnd) if hwnd else None
+
+
+def app_window(app: str) -> int | None:
+    """The app's own window if it is already open (never a browser tab that only
+    mentions it), so "open Calculator" can reuse it instead of starting another."""
+    want = app.lower().strip().removesuffix(".exe")
+    return _find_hwnd(want, _APPS.get(want, want), min_rank=2) if want else None
+
+
+_BROWSERS = {"msedge", "chrome", "firefox", "brave", "opera", "vivaldi"}
+
+
+def switch_to_tab(site: str) -> bool:
+    """Bring forward a browser tab already showing *site* ("github.com" -> a tab named
+    "... GitHub"); False if none. ponytail: matches the tab title, not its URL."""
+    name = site.lower().removeprefix("www.").split(".")[0]
+    if len(name) < 3:
+        return False
+    import uiautomation as auto
+
+    for hwnd in _windows(_BROWSERS):
+        win = auto.ControlFromHandle(hwnd)
+        for e in _snapshot(win, fresh=True):
+            if e.type == "TabItem" and name in e.name.lower():
+                focus(hwnd)
+                click_at(e.x, e.y)
+                return True
+    return False
+
+
+_APPS = {
+    "edge": "msedge",
+    "microsoft edge": "msedge",
+    "chrome": "chrome",
+    "file explorer": "explorer",
+    "explorer": "explorer",
+    "settings": "systemsettings",
+    "vs code": "code",
+    "vscode": "code",
+    "calculator": "calculatorapp",
+    "notepad": "notepad",
+    "terminal": "windowsterminal",
+}
 
 
 # Enumerating windows through UI Automation took ~4 s per call here; the plain
@@ -296,13 +380,38 @@ def _automated(pid: int) -> bool:
         return False
 
 
-def _find_hwnd(want: str, alias: str) -> int | None:
-    cached = _HWNDS.get(want)
+def _windows(exes: set[str]) -> list[int]:
+    """The user's visible, not minimised windows of these programs (not Ultron's own)."""
+    out: list[int] = []
+
+    @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
+    def each(hwnd: int, _lp: int) -> bool:
+        if (
+            _user32.IsWindowVisible(hwnd)
+            and not _user32.IsIconic(hwnd)
+            and _user32.GetWindowTextLengthW(hwnd)
+        ):
+            pid = w.DWORD()
+            _user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+            try:
+                exe = psutil.Process(pid.value).name().lower().removesuffix(".exe")
+            except psutil.Error:
+                return True
+            if exe in exes and not _automated(pid.value):
+                out.append(hwnd)
+        return True
+
+    _user32.EnumWindows(each, 0)
+    return out
+
+
+def _find_hwnd(want: str, alias: str, min_rank: int = 1) -> int | None:
+    cached = _HWNDS.get(want) if min_rank == 1 else None
     if cached and _user32.IsWindow(cached) and _user32.IsWindowVisible(cached):
         return cached
     fg = _user32.GetForegroundWindow()
     exes: dict[int, str] = {}
-    best: list[int] = []
+    best: list[tuple[int, int]] = []  # (rank, hwnd)
 
     @ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
     def each(hwnd: int, _lp: int) -> bool:
@@ -325,15 +434,35 @@ def _find_hwnd(want: str, alias: str) -> int | None:
             return True  # Ultron's own HUD window or its own browser, never "the user's Edge"
         # UWP apps (Calculator, Settings) live in an ApplicationFrameHost window
         # titled with the app's name, so the title match covers them.
-        if exe == alias or (alias and alias in exe) or want in buf.value.lower():
-            if not best or hwnd == fg:
-                best[:] = [hwnd]
+        # The app itself beats a window that only mentions it in its title (a browser
+        # tab "calculator - Search" is not Calculator), and its main window beats its
+        # helpers (Calculator's process also owns a "PopupHost" window). The one in
+        # front breaks ties. 4: the process and the title, 3: the exact title,
+        # 2: the process only, 1: only the title mentions it.
+        title = buf.value.lower()
+        exe_hit = exe == alias or bool(alias and alias in exe)
+        rank = (
+            4
+            if exe_hit and want in title
+            else 3
+            if title == want
+            else 2
+            if exe_hit
+            else 1
+            if want in title
+            else 0
+        )
+        if rank >= min_rank and (
+            not best or rank > best[0][0] or (rank == best[0][0] and hwnd == fg)
+        ):
+            best[:] = [(rank, hwnd)]
         return True
 
     _user32.EnumWindows(each, 0)
     if best:
-        _HWNDS[want] = best[0]
-        return best[0]
+        if min_rank == 1:
+            _HWNDS[want] = best[0][1]
+        return best[0][1]
     return None
 
 
@@ -459,6 +588,31 @@ def _snapshot(win: Any, fresh: bool = False, unnamed: bool = False) -> list[_El]
     return els
 
 
+def _texts(win: Any, limit: int = 15) -> list[str]:
+    """Short text the window shows (Calculator's "Display is 42", a dialog's message):
+    the controls list only has things to click, so results would be invisible."""
+    import uiautomation as auto
+
+    if (
+        win.ClassName == "Chrome_WidgetWin_1"
+    ):  # a browser page: the browser tools read it
+        return []
+    out: list[str] = []
+    # ponytail: an uncached walk, capped at 400 controls; cache it if big windows lag
+    for n, (c, _depth) in enumerate(auto.WalkControl(win, maxDepth=15)):
+        if n > 400 or len(out) >= limit:
+            break
+        name = (c.Name or "").strip()
+        if (
+            c.ControlTypeName == "TextControl"
+            and len(name) <= 120
+            and any(ch.isalnum() for ch in name)  # not an icon glyph
+            and name not in out
+        ):
+            out.append(name)
+    return out
+
+
 def _elements(win: Any, limit: int = 120) -> list[_El]:
     return _snapshot(win, fresh=True)[:limit]
 
@@ -521,8 +675,12 @@ def _locate(win: Any, target: str) -> tuple[int, int] | None:
     focus(
         win.NativeWindowHandle
     )  # the picture is of the screen: another app may cover it
+    CURSOR["hidden"] = True  # Pilot's cursor must not be in the picture
     time.sleep(0.3)
-    img = ImageGrab.grab(bbox=box).convert("RGB")
+    try:
+        img = ImageGrab.grab(bbox=box).convert("RGB")
+    finally:
+        CURSOR["hidden"] = False
     draw, font = ImageDraw.Draw(img), ImageFont.load_default(size=15)
     for n, e in enumerate(marks, 1):
         # in the control's top-left corner: a tag on its centre hid small icons (the
@@ -641,9 +799,10 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
         if name == "desktop_elements":
             shown = _SHOWN[win.NativeWindowHandle] = _elements(win)
             items = [f"#{i} {e.type} {e.name[:60]}" for i, e in enumerate(shown, 1)]
-            return {
-                "page": {"window": win.Name, "elements": items}
-            }  # untrusted, like a web page
+            page = {"window": win.Name, "elements": items}
+            if texts := _texts(win):
+                page["text"] = texts
+            return {"page": page}  # untrusted, like a web page
 
         if name == "desktop_click":
             if args.get("id") is not None:
@@ -672,6 +831,7 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
                     "action": "click",
                     "args": payload,
                 }
+            aim(ctrl)
             return execute("click", {**payload, "at": [ctrl.x, ctrl.y]})  # this one
 
         if name == "desktop_point":
@@ -697,12 +857,27 @@ def run(name: str, args: dict[str, Any], said: str) -> Any:
                 if ctrl.password:
                     return "That's a password field, so I won't type into it. Please type it yourself."
                 focus(win.NativeWindowHandle)
+                aim(ctrl)
                 click_at(ctrl.x, ctrl.y)
             elif not focus(win.NativeWindowHandle):
                 return f"Windows wouldn't let me focus {win.Name}."
             focused = auto.GetFocusedControl()
             if focused is not None and getattr(focused, "IsPassword", False):
                 return "The focused field is a password field, so I won't type into it."
+            if GLIDE and not field and focused is not None:  # Pilot: fly to the field
+                r = focused.BoundingRectangle
+                if r.right > r.left:
+                    el = _El(
+                        "",
+                        "",
+                        (r.left + r.right) // 2,
+                        (r.top + r.bottom) // 2,
+                        False,
+                        r.right - r.left,
+                        r.bottom - r.top,
+                    )
+                    aim(el)
+                    _glide(el.x, el.y)
             type_text(text)
             return f"Typed into {field or win.Name}."
 
@@ -730,7 +905,9 @@ def execute(action: str, args: dict[str, Any]) -> str:
                 ctrl = _find(win, args["name"])
             if ctrl is None:
                 return f"“{args['name']}” is no longer there."
-            before = [e.name for e in _snapshot(win)]
+            # Pilot mode (GLIDE) reads the screen again itself: no checking here,
+            # which took ~0.8 s a click.
+            before = [] if GLIDE else [e.name for e in _snapshot(win)]
             dialogs = _dialogs(win)
             focus(win.NativeWindowHandle)
             click_at(
@@ -742,7 +919,8 @@ def execute(action: str, args: dict[str, Any]) -> str:
             # Say whether it worked, so the brain doesn't report "done" on a click
             # that did nothing. Look a few times: GitHub swaps pages after ~1-2 s.
             # ponytail: a page slower than 2.5 s reads as unchanged.
-            for _ in range(5):
+            changed = False
+            for _ in range(0 if GLIDE else 5):
                 time.sleep(0.5)
                 changed = [e.name for e in _snapshot(win, fresh=True)] != before
                 if changed:
@@ -753,6 +931,8 @@ def execute(action: str, args: dict[str, Any]) -> str:
                     f"Clicked “{ctrl.name}”; a window “{sorted(new)[0]}” opened over the page. If "
                     "the user didn't ask for that, close it with desktop_keys esc."
                 )
+            if GLIDE:
+                return f"Clicked “{ctrl.name}” in {win.Name}."
             return f"Clicked “{ctrl.name}” in {win.Name}" + (
                 "; the page changed. If that was all the user asked, stop and say so."
                 if changed
