@@ -1,0 +1,503 @@
+/*
+  Ultron Custom Theme — Deep Red/Black Cyberpunk
+  Import in main.css or use via Settings → Theme → Custom
+*/
+
+:root {
+  /* Core Colors — Ultron Red Palette */
+  --ultron-primary: #ff1a1a;
+  --ultron-primary-glow: #ff3333;
+  --ultron-secondary: #cc0000;
+  --ultron-accent: #ff6600;
+  --ultron-gold: #ffaa00;
+
+  /* Backgrounds — Deep Black with Subtle Texture */
+  --bg-primary: #0a0000;
+  --bg-secondary: #120000;
+  --bg-tertiary: #1a0505;
+  --bg-card: #150202;
+  --bg-hover: #1f0808;
+  --bg-active: #2a0a0a;
+
+  /* Borders — Subtle Red Tint */
+  --border-primary: #330808;
+  --border-secondary: #441111;
+  --border-glow: #ff1a1a40;
+
+  /* Text */
+  --text-primary: #ffeaea;
+  --text-secondary: #ccaaaa;
+  --text-muted: #886666;
+  --text-accent: #ffaa00;
+
+  /* Status Colors */
+  --success: #00ff88;
+  --warning: #ffaa00;
+  --error: #ff3333;
+  --info: #00aaff;
+
+  /* Orb States */
+  --orb-idle: #ff1a1a;
+  --orb-listening: #00ff88;
+  --orb-thinking: #ffaa00;
+  --orb-speaking: #ff1a1a;
+  --orb-error: #ff0000;
+
+  /* Shadows & Glows */
+  --glow-sm: 0 0 8px var(--ultron-primary-glow);
+  --glow-md: 0 0 20px var(--ultron-primary-glow), 0 0 40px var(--ultron-secondary);
+  --glow-lg: 0 0 30px var(--ultron-primary-glow), 0 0 60px var(--ultron-secondary), 0 0 90px #cc0000;
+  --shadow-card: 0 4px 24px rgba(255, 26, 26, 0.15);
+  --shadow-elevated: 0 8px 48px rgba(255, 26, 26, 0.25);
+
+  /* Animations */
+  --transition-fast: 150ms ease-out;
+  --transition-normal: 300ms ease-out;
+  --transition-slow: 500ms ease-out;
+  --pulse-duration: 2s;
+  --orb-breath: 3s;
+}
+
+/* === Global === */
+body {
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* Subtle background pattern */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    radial-gradient(ellipse at 20% 20%, rgba(255, 26, 26, 0.03) 0%, transparent 50%),
+    radial-gradient(ellipse at 80% 80%, rgba(255, 170, 0, 0.02) 0%, transparent 50%),
+    linear-gradient(180deg, transparent 50%, rgba(255, 26, 26, 0.01) 100%);
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* Scanline overlay for CRT feel */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 2px,
+    rgba(255, 26, 26, 0.015) 2px,
+    rgba(255, 26, 26, 0.015) 4px
+  );
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0.5;
+}
+
+/* === Scrollbar === */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-secondary); }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--ultron-primary), var(--ultron-secondary));
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--ultron-primary-glow); }
+
+/* === Orb / Core === */
+.ultron-orb {
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 30% 30%,
+    var(--ultron-primary-glow) 0%,
+    var(--ultron-primary) 40%,
+    var(--ultron-secondary) 70%,
+    #880000 100%
+  );
+  box-shadow:
+    inset 0 -20px 40px rgba(0,0,0,0.4),
+    inset 0 20px 40px rgba(255,255,255,0.1),
+    var(--glow-lg);
+  animation: orb-breathe var(--orb-breath) ease-in-out infinite;
+  position: relative;
+  overflow: hidden;
+}
+
+.ultron-orb::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 70% 70%,
+    transparent 0%,
+    rgba(0,0,0,0.3) 100%
+  );
+}
+
+.ultron-orb.listening {
+  animation: orb-pulse 0.5s ease-in-out infinite;
+  box-shadow: var(--glow-lg), 0 0 0 4px var(--orb-listening);
+}
+
+.ultron-orb.thinking {
+  animation: orb-rotate 4s linear infinite, orb-pulse 1s ease-in-out infinite;
+}
+
+.ultron-orb.speaking {
+  animation: orb-speak 0.1s ease-in-out infinite;
+}
+
+@keyframes orb-breathe {
+  0%, 100% { transform: scale(1); filter: brightness(1); }
+  50% { transform: scale(1.02); filter: brightness(1.1); }
+}
+
+@keyframes orb-pulse {
+  0%, 100% { box-shadow: var(--glow-md); }
+  50% { box-shadow: var(--glow-lg); }
+}
+
+@keyframes orb-rotate {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes orb-speak {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.05); }
+}
+
+/* Orb Rings */
+.ultron-orb-rings {
+  position: absolute;
+  inset: -20px;
+  pointer-events: none;
+}
+
+.ultron-orb-ring {
+  position: absolute;
+  border: 2px solid var(--ultron-primary);
+  border-radius: 50%;
+  opacity: 0.4;
+  animation: ring-expand 2s ease-out infinite;
+}
+
+.ultron-orb-ring:nth-child(1) { animation-delay: 0s; }
+.ultron-orb-ring:nth-child(2) { animation-delay: 0.7s; }
+.ultron-orb-ring:nth-child(3) { animation-delay: 1.4s; }
+
+@keyframes ring-expand {
+  0% { transform: scale(0.5); opacity: 0.6; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+/* === HUD Panels === */
+.hud-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  box-shadow: var(--shadow-card);
+  backdrop-filter: blur(20px);
+  transition: all var(--transition-normal);
+}
+
+.hud-panel:hover {
+  border-color: var(--border-secondary);
+  box-shadow: var(--shadow-elevated);
+}
+
+.hud-panel.glow {
+  box-shadow: var(--glow-md), var(--shadow-card);
+}
+
+/* === Transcript / Chat === */
+.transcript-container {
+  background: var(--bg-primary);
+  border: 1px solid var(--border-primary);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.message {
+  padding: 12px 16px;
+  margin: 8px;
+  border-radius: 10px;
+  animation: message-in var(--transition-normal);
+}
+
+.message.user {
+  background: var(--bg-tertiary);
+  border-left: 3px solid var(--ultron-accent);
+  margin-left: 40px;
+}
+
+.message.assistant {
+  background: linear-gradient(90deg, var(--bg-secondary), var(--bg-card));
+  border-left: 3px solid var(--ultron-primary);
+  margin-right: 40px;
+}
+
+.message.system {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+@keyframes message-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* === Input Area === */
+.input-area {
+  background: var(--bg-secondary);
+  border-top: 1px solid var(--border-primary);
+  padding: 16px;
+}
+
+.input-field {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 8px;
+  color: var(--text-primary);
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: 1rem;
+  transition: all var(--transition-fast);
+}
+
+.input-field:focus {
+  outline: none;
+  border-color: var(--ultron-primary);
+  box-shadow: 0 0 0 3px var(--border-glow);
+}
+
+.input-field::placeholder {
+  color: var(--text-muted);
+}
+
+/* === Buttons === */
+.btn {
+  background: linear-gradient(135deg, var(--ultron-primary), var(--ultron-secondary));
+  border: none;
+  color: white;
+  padding: 10px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--ultron-primary-glow), var(--ultron-accent));
+  opacity: 0;
+  transition: opacity var(--transition-fast);
+}
+
+.btn:hover::before { opacity: 1; }
+.btn:active { transform: scale(0.98); }
+.btn:focus-visible { outline: 2px solid var(--ultron-gold); outline-offset: 2px; }
+
+.btn.secondary {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  color: var(--text-secondary);
+}
+
+.btn.secondary:hover {
+  background: var(--bg-hover);
+  border-color: var(--ultron-primary);
+  color: var(--text-primary);
+}
+
+.btn.ghost {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-secondary);
+}
+
+.btn.ghost:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-secondary);
+  color: var(--text-primary);
+}
+
+/* === Settings === */
+.settings-panel {
+  max-width: 700px;
+}
+
+.settings-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border-primary);
+  border-radius: 12px;
+  margin-bottom: 16px;
+  overflow: hidden;
+}
+
+.settings-header {
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border-primary);
+  padding: 16px 20px;
+  font-weight: 600;
+  color: var(--text-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.8rem;
+}
+
+.settings-body { padding: 20px; }
+
+.setting-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border-primary);
+}
+
+.setting-row:last-child { border-bottom: none; }
+
+.setting-label { color: var(--text-primary); }
+.setting-desc { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; }
+
+/* Toggle Switch */
+.toggle {
+  position: relative;
+  width: 52px;
+  height: 28px;
+  background: var(--border-secondary);
+  border-radius: 14px;
+  cursor: pointer;
+  transition: background var(--transition-fast);
+}
+
+.toggle.active { background: var(--ultron-primary); }
+
+.toggle::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 22px;
+  height: 22px;
+  background: white;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  transition: transform var(--transition-fast);
+}
+
+.toggle.active::after { transform: translateX(24px); }
+
+/* Select / Dropdown */
+.select {
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-secondary);
+  border-radius: 8px;
+  color: var(--text-primary);
+  padding: 8px 12px;
+  font-family: inherit;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.select:focus {
+  outline: none;
+  border-color: var(--ultron-primary);
+  box-shadow: 0 0 0 3px var(--border-glow);
+}
+
+/* Slider */
+.slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 200px;
+  height: 6px;
+  background: var(--border-secondary);
+  border-radius: 3px;
+  outline: none;
+}
+
+.slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  background: var(--ultron-primary);
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.slider::-webkit-slider-thumb:hover {
+  transform: scale(1.2);
+  box-shadow: 0 0 12px var(--ultron-primary-glow);
+}
+
+/* === Status Indicators === */
+.status-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.status-dot.healthy { background: var(--success); box-shadow: 0 0 8px var(--success); }
+.status-dot.warning { background: var(--warning); box-shadow: 0 0 8px var(--warning); }
+.status-dot.error { background: var(--error); box-shadow: 0 0 8px var(--error); }
+.status-dot.unknown { background: var(--text-muted); }
+
+/* === Animations === */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes glow-pulse {
+  0%, 100% { filter: drop-shadow(0 0 4px var(--ultron-primary)); }
+  50% { filter: drop-shadow(0 0 16px var(--ultron-primary)); }
+}
+
+.animate-fade-in { animation: fade-in var(--transition-normal); }
+.animate-slide-up { animation: slide-up var(--transition-normal); }
+.animate-glow { animation: glow-pulse 2s ease-in-out infinite; }
+
+/* === Responsive === */
+@media (max-width: 768px) {
+  .ultron-orb { width: 80px; height: 80px; }
+  .settings-body { padding: 16px; }
+  .slider { width: 100%; max-width: 150px; }
+}
+
+/* === Reduced Motion === */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* === High Contrast === */
+@media (prefers-contrast: high) {
+  :root {
+    --border-primary: #ff1a1a;
+    --border-secondary: #ff3333;
+    --text-secondary: #ffeaea;
+    --text-muted: #ccaaaa;
+  }
+}

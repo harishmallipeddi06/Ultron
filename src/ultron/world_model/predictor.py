@@ -118,7 +118,7 @@ Predict the resulting state."""
                 ],
                 "options": {"temperature": 0.2, "num_ctx": 8192},
             },
-            timeout=30,
+            timeout=60,
         )
         r.raise_for_status()
         content = r.json().get("message", {}).get("content", "").strip()
@@ -137,6 +137,37 @@ Predict the resulting state."""
             )
     except Exception as e:
         print(f"Prediction failed: {e}")
+
+    # Fallback: simple heuristic prediction
+    tool = action.get("tool", "")
+    if tool == "desktop_click":
+        return PerceptionResult(
+            summary=f"Clicked element in {state.active_app}",
+            screen_text=f"[Predicted] Click action in {state.active_app}",
+            audio_text="",
+            active_app=state.active_app,
+            system_state=state.system_state,
+            anomalies=[],
+        )
+    elif tool == "desktop_type":
+        return PerceptionResult(
+            summary=f"Typed text in {state.active_app}",
+            screen_text=f"[Predicted] Text entered in {state.active_app}",
+            audio_text="",
+            active_app=state.active_app,
+            system_state=state.system_state,
+            anomalies=[],
+        )
+    elif tool == "open_app":
+        app = action.get("args", {}).get("name", "app")
+        return PerceptionResult(
+            summary=f"Opened {app}",
+            screen_text=f"[Predicted] {app} window opened",
+            audio_text="",
+            active_app=app,
+            system_state=state.system_state,
+            anomalies=[],
+        )
     return None
 
 

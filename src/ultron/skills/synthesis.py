@@ -45,7 +45,7 @@ REQUIREMENTS:
 
 TEMPLATE STRUCTURE:
 ```python
-\"\"\"Skill: {name} - {description}\"\"\"
+\"\"\"Skill: {{name}} - {{description}}\"\"\"
 
 from __future__ import annotations
 
