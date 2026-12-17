@@ -380,6 +380,20 @@ def start() -> None:
         target=_warm_vision, name="ultron-warm-vision", daemon=True
     ).start()
 
+    # Start advanced AI modules
+    try:
+        from ultron.integration.advanced_ai import start_advanced_ai
+        start_advanced_ai()
+    except Exception as exc:
+        logger.warning(f"Advanced AI modules failed to start: {exc}")
+
+    # Start skill automation
+    try:
+        from ultron.server.skill_automation import start_automation
+        start_automation()
+    except Exception as exc:
+        logger.warning(f"Skill automation failed to start: {exc}")
+
 
 # -- calendar ---------------------------------------------------------------------
 _CAL_CACHE: dict[str, Any] = {"at": 0.0, "cal": None}

@@ -31,6 +31,24 @@ from pydantic import BaseModel, Field
 
 from ultron.server.ultron_safety import log_action, recent_actions, redact
 
+# Advanced AI integration
+try:
+    from ultron.integration.advanced_ai import (
+        integrate_with_brain,
+        enhance_perception_with_grounding,
+        get_learned_preferences,
+        verify_action_outcome,
+        get_contingency_plan,
+    )
+    ADVANCED_AI_AVAILABLE = True
+except Exception as _exc:
+    ADVANCED_AI_AVAILABLE = False
+    integrate_with_brain = None
+    enhance_perception_with_grounding = None
+    get_learned_preferences = lambda: {}
+    verify_action_outcome = lambda a, p, ac: {"passed": True}
+    get_contingency_plan = lambda a, c: []
+
 logger = logging.getLogger(__name__)
 
 OMNIROUTE = os.environ.get("OMNIROUTE_URL", "http://127.0.0.1:20128").rstrip("/")
@@ -459,12 +477,24 @@ def _bugbounty_enabled() -> bool:
 
 
 def _guard_prompt() -> str:
+    # Include learned user preferences
+    prefs = get_learned_preferences() if ADVANCED_AI_AVAILABLE else {}
+    pref_str = ""
+    if prefs:
+        pref_items = []
+        for cat, data in prefs.items():
+            if isinstance(data, dict) and "value" in data:
+                pref_items.append(f"{cat}: {data['value']} (confidence: {data['confidence']:.1f})")
+        if pref_items:
+            pref_str = "\nUSER PREFERENCES (learned):\n" + "\n".join(pref_items) + "\n"
+
     return (
         _GUARD_INTRO
         + (_GUARD_DESKTOP if desktop_control_enabled() else "")
         + _GUARD_CORE_TOOLS
         + (_GUARD_BUGBOUNTY if _bugbounty_enabled() else "")
         + _GUARD_OUTRO
+        + pref_str
     )
 
 
@@ -478,6 +508,7 @@ def _modules() -> tuple[Any, ...]:
         pc_control,
         self_dev,
         sentinel_mode,
+        skill_automation,
     )
 
     modules: list[Any] = [
@@ -486,6 +517,7 @@ def _modules() -> tuple[Any, ...]:
         assistant_tools,
         sentinel_mode,
         self_dev,
+        skill_automation,
     ]
     if desktop_control_enabled():
         from ultron.server import desktop_control
@@ -1330,6 +1362,32 @@ def _fix_heard(text: str) -> str:
     return text
 
 
+# Advanced AI helper functions
+def _needs_hierarchical_planning(text: str) -> bool:
+    """Heuristic: does this request need multi-step planning?"""
+    planning_keywords = [
+        "plan", "schedule", "organize", "set up", "configure", "build",
+        "create", "make", "write", "develop", "implement", "automate",
+        "research", "analyze", "compare", "find", "collect", "summarize",
+        "step by step", "multi-step", "workflow", "pipeline"
+    ]
+    text_lower = text.lower()
+    return any(kw in text_lower for kw in planning_keywords) and len(text.split()) > 5
+
+
+def _format_plan_context(plan) -> str:
+    """Format plan as context for the model."""
+    if not plan or not plan.subgoals:
+        return ""
+    lines = ["\nCURRENT PLAN (follow these steps):"]
+    for i, sg in enumerate(plan.subgoals, 1):
+        lines.append(f"  {i}. {sg.description}")
+        if sg.verification:
+            lines.append(f"     Verify: {sg.verification}")
+    lines.append("Execute step by step. Report progress after each step.")
+    return "\n".join(lines)
+
+
 # The cloud model often answers live questions from memory (made-up temperatures,
 # stale prices) instead of calling its tools, so fetch the data first and hand it
 # over. ponytail: keyword heuristic; the model can still call tools for anything missed.
@@ -1517,9 +1575,19 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
         if facts
         else ""
     )
+    
+    # Advanced AI: Hierarchical planning for complex goals
+    plan_context = ""
+    if ADVANCED_AI_AVAILABLE and _needs_hierarchical_planning(last):
+        from ultron.planning.hierarchical_planner import HierarchicalPlanner
+        planner = HierarchicalPlanner()
+        plan = planner.create_plan(last, horizon="H1")
+        if plan and plan.subgoals:
+            plan_context = _format_plan_context(plan)
+    
     guard = {
         "role": "system",
-        "content": f"{_guard_prompt()}{memory}{_self_awareness()}{_recent_steps()} Current local time: {datetime.now():%A %d %B %Y, %I:%M %p}.",
+        "content": f"{_guard_prompt()}{memory}{_self_awareness()}{_recent_steps()} Current local time: {datetime.now():%A %d %B %Y, %I:%M %p}.{plan_context}",
     }
     said_before = [
         m["content"]
@@ -1556,6 +1624,14 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     except Exception:  # live data is a bonus; never block the answer
         logger.exception("ultron prefetch failed")
         live = None
+    
+    # Advanced AI: Cross-modal grounding with perception
+    if ADVANCED_AI_AVAILABLE and live:
+        from ultron.world_model.perception import capture_perception
+        perception = capture_perception()
+        if perception:
+            last = enhance_perception_with_grounding(last, perception)
+    
     if live and not re.search(r'Tool failed|"error"|:\n\[\]$', live):
         yield {"type": "effort", "level": "normal", "round": 0}
         logger.warning("ultron prefetch -> %s", live[:160].replace("\n", " "))
@@ -1702,14 +1778,21 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                 args = json.loads(fn.get("arguments") or "{}")
             except json.JSONDecodeError:
                 args = {}
-            yield {"type": "tool", "name": fn.get("name", ""), "phase": "start"}
-            if fn.get("name", "").startswith("browser_") and not own_browser:
+            tool_name = fn.get("name", "")
+            yield {"type": "tool", "name": tool_name, "phase": "start"}
+
+            # Advanced AI: Get contingency plans before execution
+            contingency = None
+            if ADVANCED_AI_AVAILABLE and tool_name in {"desktop_click", "desktop_keys", "desktop_type", "open_app", "open_website"}:
+                contingency = get_contingency_plan(tool_name, {"args": args, "conv": conv})
+
+            if tool_name.startswith("browser_") and not own_browser:
                 # not offered this turn: a small model invents the call anyway
                 result = (
                     "Not available: the user didn't ask for Ultron's browser. Use desktop_elements "
                     "and desktop_click with app 'Edge' on the page the user has open."
                 )
-            elif stalled >= 2 and fn.get("name", "") in {
+            elif stalled >= 2 and tool_name in {
                 "desktop_click",
                 "desktop_keys",
                 "desktop_type",
@@ -1721,24 +1804,38 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                     "otherwise tell the user plainly what you tried and that it didn't work."
                 )
             elif (
-                key := fn.get("name", "") + json.dumps(args, sort_keys=True)
+                key := tool_name + json.dumps(args, sort_keys=True)
             ) in no_change:
                 result = (
                     f"Skipped: you already did exactly this and {_NO_CHANGE}. Do "
                     "something different, or tell the user what is blocking."
                 )
             else:
-                result = _run_tool(conv, fn.get("name", ""), args, last)
+                # Predict outcome for verification
+                predicted = f"Tool {tool_name} executes successfully with args {args}"
+                result = _run_tool(conv, tool_name, args, last)
+
+                # Advanced AI: Verify outcome
+                if ADVANCED_AI_AVAILABLE and tool_name not in {"get_weather", "web_search", "check_email"}:
+                    verification = verify_action_outcome(tool_name, predicted, result)
+                    if not verification.get("passed", True):
+                        issues = verification.get("issues", [])
+                        suggestions = verification.get("suggestions", [])
+                        result = f"VERIFICATION FAILED: {', '.join(issues)}. Suggestions: {', '.join(suggestions)}. Result: {result}"
+                        # Try contingency if available
+                        if contingency:
+                            result += f"\nCONTINGENCY: {contingency[0] if contingency else 'None available'}"
+
                 if _NO_CHANGE in result:
                     no_change.add(key)
-                if fn.get("name") == "desktop_click":
+                if tool_name == "desktop_click":
                     stalled = stalled + 1 if _NO_CHANGE in result else 0
             changed_any = changed_any or "; the page changed" in result
             unverified = (unverified or _NO_CHANGE in result) and not changed_any
-            yield {"type": "tool", "name": fn.get("name", ""), "phase": "end"}
+            yield {"type": "tool", "name": tool_name, "phase": "end"}
             logger.warning(
                 "ultron tool %s %s -> %s",
-                fn.get("name"),
+                tool_name,
                 json.dumps(args)[:200],
                 result[:160].replace("\n", " "),
             )
