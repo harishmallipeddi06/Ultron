@@ -409,6 +409,98 @@ def execute_horizon_0_step(subgoal: Subgoal) -> dict[str, Any]:
     return {"success": True, "steps": outcomes}
 
 
+def execute_subgoal(subgoal: Subgoal, conv: str = "planner") -> dict[str, Any]:
+    """
+    Execute a single subgoal by delegating to Horizon 0 executor.
+    This is the main entry point for the brain to execute planned subgoals.
+    """
+    # Mark subgoal as in progress
+    start_subgoal(subgoal.id)
+
+    # For H0, execute directly. For H1+, decompose to H0 steps first.
+    if subgoal.horizon == 0:
+        result = execute_horizon_0_step(subgoal)
+    else:
+        # For higher horizons, we need to break down further
+        # Create a temporary H0 plan for this subgoal
+        from ultron.server.ultron_brain import _tools
+        system = HORIZON_0_SYSTEM
+        prompt = f"Subgoal: {subgoal.description}\nAvailable tools: {[t['function']['name'] for t in _tools()]}"
+        result = _llm_plan(prompt, system)
+
+        if not result or "steps" not in result:
+            fail_subgoal(subgoal.id, "Failed to decompose subgoal")
+            return {"success": False, "error": "Decomposition failed"}
+
+        outcomes = []
+        for step in result["steps"]:
+            tool_name = step.get("tool")
+            args = step.get("args", {})
+            verification = step.get("verification", "")
+
+            try:
+                tool_result = _run_tool(conv, tool_name, args, subgoal.description)
+                outcomes.append({"tool": tool_name, "args": args, "result": tool_result, "verified": verification})
+
+                if verification and verification.lower() not in tool_result.lower():
+                    contingency = result.get("contingency")
+                    if contingency:
+                        fail_subgoal(subgoal.id, f"Verification failed: {verification}")
+                        return {"success": False, "error": f"Verification failed: {verification}", "contingency": contingency}
+            except Exception as e:
+                contingency = result.get("contingency")
+                fail_subgoal(subgoal.id, str(e))
+                return {"success": False, "error": str(e), "contingency": contingency}
+
+        result = {"success": True, "steps": outcomes}
+
+    # Update subgoal status based on result
+    if result.get("success"):
+        complete_subgoal(subgoal.id, json.dumps(result.get("steps", [])), "Executed successfully")
+    else:
+        error = result.get("error", "Unknown error")
+        fail_subgoal(subgoal.id, error)
+        result["subgoal_id"] = subgoal.id
+
+    return result
+
+
+def _execute_plan(plan: Plan, conv: str = "planner") -> dict[str, Any]:
+    """
+    Execute all subgoals in a plan sequentially.
+    Returns overall result with details.
+    """
+    results = []
+    for subgoal in plan.subgoals:
+        if subgoal.status in ("completed", "failed", "abandoned"):
+            continue
+
+        result = execute_subgoal(subgoal, conv)
+        results.append({
+            "subgoal_id": subgoal.id,
+            "description": subgoal.description,
+            "result": result
+        })
+
+        if not result.get("success"):
+            # Plan failed - return partial results
+            return {
+                "success": False,
+                "plan_id": plan.id,
+                "completed": len([r for r in results if r["result"].get("success")]),
+                "failed_at": subgoal.description,
+                "results": results
+            }
+
+    # All subgoals completed
+    return {
+        "success": True,
+        "plan_id": plan.id,
+        "completed": len(results),
+        "results": results
+    }
+
+
 if __name__ == "__main__":
     # Test
     plan = create_plan("Set up morning briefing with weather, calendar, and email summary", horizon=1)

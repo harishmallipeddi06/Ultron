@@ -51,6 +51,39 @@ except Exception as _exc:
 
 logger = logging.getLogger(__name__)
 
+
+def _execute_plan_tool(conv: str, goal: str, horizon: str = "H1") -> str:
+    """Execute a hierarchical plan for a complex goal."""
+    if not ADVANCED_AI_AVAILABLE:
+        return "Advanced AI modules not available. Cannot create plan."
+
+    try:
+        from ultron.planning.hierarchical_planner import create_plan, _execute_plan, get_plan_summary
+
+        # Map horizon string to int
+        horizon_map = {"H0": 0, "H1": 1, "H2": 2, "H3": 3}
+        h = horizon_map.get(horizon.upper(), 1)
+
+        # Create plan
+        plan = create_plan(goal, h)
+        if not plan or not plan.subgoals:
+            return f"Failed to create plan for: {goal}"
+
+        # Execute plan
+        result = _execute_plan(plan, conv)
+
+        if result.get("success"):
+            summary = get_plan_summary(plan.id)
+            return f"Plan completed: {goal}\nSteps executed: {result.get('completed', 0)}"
+        else:
+            failed_at = result.get("failed_at", "unknown")
+            completed = result.get("completed", 0)
+            return f"Plan partially completed ({completed} steps). Failed at: {failed_at}. Say 'continue' to retry with contingency."
+
+    except Exception as e:
+        logger.warning("Plan execution failed: %s", e)
+        return f"Plan execution failed: {e}"
+
 OMNIROUTE = os.environ.get("OMNIROUTE_URL", "http://127.0.0.1:20128").rstrip("/")
 CLOUD_MODEL = "ultron-free"
 # The brain that picks tools; another model here falls back to the combo when it fails.
@@ -144,6 +177,35 @@ _DRAFTS: dict[str, dict[str, Any]] = {}
 _FINAL: dict[str, str] = {}  # conversation id -> private local answer to show as-is
 
 TOOLS = [
+    {
+        "type": "function",
+        "function": {
+            "name": "plan",
+            "description": (
+                "Create and execute a multi-step plan for complex goals. "
+                "Use this when the user asks for something that needs multiple steps "
+                "(e.g., 'set up a new Python project with tests', 'organize my emails', "
+                "'research and summarize a topic'). The planner will decompose the goal, "
+                "execute each step, and verify results."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "goal": {
+                        "type": "string",
+                        "description": "The high-level goal to achieve (e.g., 'Set up a new Python project with testing and CI')"
+                    },
+                    "horizon": {
+                        "type": "string",
+                        "description": "Planning horizon: 'H0' (immediate, seconds), 'H1' (session, minutes-hours), 'H2' (daily/weekly), 'H3' (strategic, weeks-months)",
+                        "enum": ["H0", "H1", "H2", "H3"],
+                        "default": "H1"
+                    }
+                },
+                "required": ["goal"],
+            },
+        },
+    },
     {
         "type": "function",
         "function": {
@@ -787,6 +849,8 @@ def _run_tool_raw(conv: str, name: str, args: dict[str, Any], said: str = "") ->
                 "Draft saved but NOT sent. Tell the user the recipient, the subject and the full body, "
                 "then ask them to say 'send' to send it or 'cancel' to discard it."
             )
+        if name == "plan":
+            return _execute_plan_tool(conv, args.get("goal", ""), args.get("horizon", "H1"))
         return f"Unknown tool {name}"
     except Exception as exc:
         logger.warning("Ultron tool %s failed: %s", name, exc)

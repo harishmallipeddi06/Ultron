@@ -72,6 +72,10 @@ _SKILL_TOOLS = [
 
 _SKILL_NAMES = {t["function"]["name"] for t in _SKILL_TOOLS}
 
+# Exports expected by ultron_brain._tools()
+TOOLS = _SKILL_TOOLS
+NAMES = _SKILL_NAMES
+
 
 def _init_db():
     import sqlite3

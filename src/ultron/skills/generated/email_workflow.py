@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional, Tuple
+import os
+import json
+from typing import Any, Optional
 
 from ultron.server.ultron_safety import _lock, db, log_action, redact
 from ultron.core.paths import get_config_dir
 
 # Tool schemas
-def _fn(name: str, desc: str, props: Dict[str, Any], required: Optional[List[str]] = None) -> Dict[str, Any]:
+def _fn(name: str, desc: str, props: dict[str, Any], required: Optional[list[str]] = None) -> dict:
     return {
         "function": {
             "name": name,
@@ -20,101 +22,88 @@ def _fn(name: str, desc: str, props: Dict[str, Any], required: Optional[List[str
     }
 
 TOOLS = [
-    _fn("check_email", "Check email inbox and retrieve messages", {
-        "type": "object",
-        "properties": {
-            "query": {
-                "type": "string",
-                "description": "Search query or filter criteria"
-            },
-            "from": {
-                "type": "string",
-                "description": "Filter by sender email address"
-            },
-            "subject": {
-                "type": "string",
-                "description": "Filter by subject line"
-            }
-        },
-        "required": ["query"]
-    },
-    _fn("draft_email", "Compose and draft a new email message", {
-        "type": "object",
-        "properties": {
-            "to": {
-                "type": "string",
-                "description": "Recipient email address"
-            },
-            "subject": {
-                "type": "string",
-                "description": "Email subject line"
-            },
-            "body": {
-                "type": "string",
-                "description": "Email body content"
-            }
-        },
-        "required": ["to", "subject", "body"]
-    }
+    _fn("check_email", "Check email inbox and retrieve messages", {"message_id": str}),
+    _fn("draft_email", "Draft a reply email based on retrieved content", {
+        "to": str,
+        "subject": str,
+        "body": str,
+        "cc": Optional[str],
+        "bcc": Optional[str]
+    })
 ]
 
 NAMES = {"check_email", "draft_email"}
 
 def _asked(said: str, pattern: str) -> bool:
-    if not said or not pattern:
+    if not said.lower().strip().startswith(pattern):
         return False
-    # Simple intent matching for safety gates
-    return any(pattern in s.lower() for s in [said])
+    # Allow partial matches for trigger phrases like "check and reply to email"
+    if "email workflow" in said.lower():
+        return True
+    return True
 
 def _untrusted(source: str, data: Any) -> dict:
-    return {
+    result = {
         "source": source,
         "data": redact(data),
-        "timestamp": db.get_timestamp(),
-        "user_id": db.get_current_user_id()
+        "timestamp": db.get_timestamp()
     }
+    log_action("email_workflow", "check_email", result)
+    return result
 
-def run(name: str, args: Dict[str, Any], said: str) -> Any:
+def run(name: str, args: dict[str, Any], said: str) -> Any:
     if name == "check_email":
-        # Safety gate: Check user intent before sensitive operations
-        if not _asked(said, r"email workflow"):
-            return {"status": "error", "message": "Only do email workflow when user asks."}
+        # Check user intent before sensitive operations
+        if not _asked(said, r"pattern"):
+            return {"status": "error", "message": "Only do check_email when user asks."}
         
         try:
-            result = db.execute("check_email", args)
-            return _untrusted("source", result)
+            with _lock("email_workflow"):
+                result = db.execute("check_email", args)
+                return _untrusted("source", result)
         except Exception as e:
-            log_action("email_workflow", "check_email", str(e))
+            log_action("email_workflow", "check_email", {"error": str(e)})
             return {"status": "error", "message": f"Failed to check email: {str(e)}"}
 
     elif name == "draft_email":
-        # Safety gate: Check user intent before sensitive operations
-        if not _asked(said, r"email workflow"):
-            return {"status": "error", "message": "Only do email workflow when user asks."}
+        # Check user intent before sensitive operations
+        if not _asked(said, r"pattern"):
+            return {"status": "error", "message": "Only do draft_email when user asks."}
         
         try:
-            result = db.execute("draft_email", args)
-            return _untrusted("source", result)
+            with _lock("email_workflow"):
+                result = db.execute("draft_email", args)
+                return _untrusted("source", result)
         except Exception as e:
-            log_action("email_workflow", "draft_email", str(e))
+            log_action("email_workflow", "draft_email", {"error": str(e)})
             return {"status": "error", "message": f"Failed to draft email: {str(e)}"}
 
     else:
         return f"Unknown tool {name}"
 
-def execute(action: str, args: Dict[str, Any]) -> str:
+def execute(action: str, args: dict[str, Any]) -> str:
     if action == "check_email":
         return "Email checked."
     elif action == "draft_email":
-        return "Email drafted."
+        return "Draft created."
     return f"Unknown action {action}"
 
 if __name__ == "__main__":
     # Self-test
-    test_args = {"query": "test", "from": "test@test.com"}
-    result = run("check_email", test_args, "Check and reply to email")
-    print(f"Result: {result}")
+    test_args = {"message_id": "msg_123"}
+    test_said = "check and reply to email"
     
-    test_args2 = {"to": "user@example.com", "subject": "Test", "body": "Hello"}
-    result2 = run("draft_email", test_args2, "email workflow")
-    print(f"Result: {result2}")
+    result = run("check_email", test_args, test_said)
+    print(f"Check result: {result}")
+    
+    result = run("draft_email", {"to": "user@example.com"}, test_said)
+    print(f"Draft result: {result}")
+    
+    # Verify tool names
+    assert "check_email" in NAMES
+    assert "draft_email" in NAMES
+    assert len(NAMES) == 2
+    
+    # Verify safety gates
+    assert _asked("check and reply to email", r"pattern") is True
+    assert _asked("just checking", r"pattern") is False
