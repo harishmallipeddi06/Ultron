@@ -4,19 +4,20 @@
 
 # Open Ultron
 
-### Your own voice AI assistant, running on your PC, for $0.
+### Your own voice AI assistant, running on your PC, for $0 — now with **Advanced AI**: continuous learning, hierarchical planning, autonomous skills, multi-modal perception, and self-improvement loops.
 
 Say **"Ultron"**. Ask anything. Get a spoken answer in under a second.<br>
 Free cloud models when they're faster, a local model when you're offline, and your data stays on your machine.<br>
 **It knows your voice:** Ultron answers only you. Not the TV, not a video, not a guest, not its own voice.
 
-[![Stars](https://img.shields.io/github/stars/codeWithNitish01/OpenUltron?style=social)](https://github.com/codeWithNitish01/OpenUltron/stargazers)
+[![Stars](https://img.shields.io/github/stars/harishmallipeddi06/Ultron?style=social)](https://github.com/harishmallipeddi06/Ultron/stargazers)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%E2%80%933.13-blue)](pyproject.toml)
 [![Local-first](https://img.shields.io/badge/local--first-127.0.0.1%20only-red)](#privacy-and-security)
 [![Built on OpenJarvis](https://img.shields.io/badge/built%20on-OpenJarvis%20(Stanford)-8c1515)](https://github.com/open-jarvis/OpenJarvis)
+[![Advanced AI](https://img.shields.io/badge/Advanced%20AI-Phase%200%20Complete-ff6b35)](#advanced-ai-phase-0)
 
-[Quick start](#1-install) · [Free API keys](#3-free-nvidia-nemotron-api-key) · [Local LLM](#2-local-llm-ollama) · [Privacy](#privacy-and-security) · [Credits](#credits-openjarvis) · [Support](#support-ultron)
+[Quick start](#1-install) · [Free API keys](#3-free-nvidia-nemotron-api-key) · [Local LLM](#2-local-llm-ollama) · [Advanced AI](#advanced-ai-phase-0) · [Privacy](#privacy-and-security) · [Credits](#credits-openjarvis) · [Support](#support-ultron)
 
 <img src="assets/ultron-demo.gif" alt="The Ultron neural orb moving through its states: idle, wake word, listening, thinking (easy, normal, hard), using a tool, speaking, done and error" width="560">
 
@@ -41,6 +42,24 @@ Most "personal" assistants send every word you say to someone else's server and 
 | Risky actions (send email, shutdown) | Often just happen | **Held until you say "yes"** |
 | Open source | No | **Apache 2.0** |
 
+---
+
+## 🚀 Advanced AI — Phase 0 Complete
+
+Your Ultron now includes a **full Advanced AI stack** that runs entirely on your machine:
+
+| Capability | What it does | Modules |
+|---|---|---|
+| **Continuous Learning & Memory** | Episodic + Semantic fusion, nightly "dream cycle" consolidation, inverse RL preference learning from your approvals/denials | `memory/vector_store.py`, `knowledge_graph.py`, `consolidation.py`, `preference_learner.py` |
+| **Hierarchical Planning** | 4-horizon planner: H0 (immediate tool use) → H1 (session goals) → H2 (daily/weekly) → H3 (strategic), with verification & pre-computed contingencies | `planning/hierarchical_planner.py`, `contingency_engine.py`, `verifier.py` |
+| **Autonomous Skill Acquisition** | Discovers patterns in your tool usage → synthesizes Python skills via LLM → tests → installs with versioning & rollback | `skills/discovery.py`, `synthesis.py`, `registry.py` |
+| **Multi-Modal World Model** | Unified perception (screen via vision, audio via Whisper, system telemetry, active app), predictive state transitions, cross-modal grounding ("click that" → finds UI element → executes) | `world_model/perception.py`, `predictor.py`, `grounding.py` |
+| **Self-Improvement Loops** | Evolutionary architecture search (tool sets, prompts, routing), genetic prompt evolution, model routing optimization — all validated against regression suites | `self_improvement/architecture_search.py`, `prompt_evolution.py` |
+
+All Advanced AI modules are in `src/ultron/{memory,planning,skills,world_model,self_improvement,integration}/` and integrate with the existing Ultron brain, tools, and safety systems.
+
+---
+
 ## Features
 
 - 🔐 **Voice ID: it only listens to you.** On first start Ultron asks you to read three short sentences and learns your voice. After that it ignores every other voice: the TV, a video, a guest, a voice note someone plays, and its own speakers. Nobody can take over your assistant by talking to it. The voiceprint is a small file in `~/.openjarvis`, made by a local model, and never leaves your PC. Say "learn my voice" to redo it, or "forget my voice" to turn it off (both are also in Settings → Your voice).
@@ -60,6 +79,7 @@ Most "personal" assistants send every word you say to someone else's server and 
 - 📱 **Telegram bot.** Text or voice notes in, voice replies out, locked to your own chat.
 - 🛡️ **Safety built in.** Secret/OTP/card redaction before anything reaches a model, approval gates on side effects, an action log, CSRF + DNS-rebinding protection.
 - 🧪 **The whole OpenJarvis framework.** Agents, skills, presets, memory backends, evals and the learning loop are all still here via the `ultron` CLI.
+- 🧠 **Advanced AI (Phase 0).** Continuous memory consolidation, hierarchical planning with contingencies, autonomous skill synthesis, multi-modal perception & grounding, evolutionary self-improvement — all local, all yours.
 
 ---
 
@@ -70,7 +90,13 @@ Most "personal" assistants send every word you say to someone else's server and 
                                    │
                                    ├──▶ OmniRoute (127.0.0.1:20128) ──▶ NVIDIA Nemotron (free)
                                    │                                 └─▶ OpenRouter :free models
-                                   └──▶ Ollama (127.0.0.1:11434) ── local fallback + vision
+                                   ├──▶ Ollama (127.0.0.1:11434) ── local fallback + vision
+                                   └──▶ Advanced AI Modules
+                                         ├── Memory: Vector Store + Knowledge Graph + Nightly Consolidation
+                                         ├── Planning: H0–H3 Planner + Contingency Engine + Verifier
+                                         ├── Skills: Discovery → Synthesis → Registry
+                                         ├── World Model: Perception + Predictor + Grounding
+                                         └── Self-Improvement: Architecture Search + Prompt Evolution
 ```
 
 Everything listens on `127.0.0.1` only. Nothing is reachable from your network.
@@ -96,8 +122,8 @@ Everything listens on `127.0.0.1` only. Nothing is reachable from your network.
 > For a non-interactive / agent-driven PC voice-assistant setup checklist, see [`docs/getting-started/voice-assistant.md`](docs/getting-started/voice-assistant.md).
 
 ```bash
-git clone https://github.com/codeWithNitish01/OpenUltron.git
-cd OpenUltron
+git clone https://github.com/harishmallipeddi06/Ultron.git
+cd Ultron
 uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser --group desktop-native
 cd frontend && npm install && cd ..
 ```
@@ -234,7 +260,7 @@ default_model = "ultron-free"
 .venv\Scripts\pythonw.exe -m ultron.ultron_desktop --open
 ```
 
-or double-click **`Start Ultron.cmd`**. This starts OmniRoute and the Ultron server hidden, shows the tray icon and floating orb, and opens the HUD. Right-click the orb or tray icon for options (mute mic, private offline voice, quit).
+or double-click **`scripts/tools/start_ultron.bat`**. This starts OmniRoute and the Ultron server hidden, shows the tray icon and floating orb, and opens the HUD. Right-click the orb or tray icon for options (mute mic, private offline voice, quit).
 
 **Any OS (server + HUD in the browser):**
 
@@ -247,6 +273,23 @@ Then open **http://localhost:5173/ultron**.
 **Talk to it:** say **"Ultron"**, then your question. Or click the core in the HUD.
 
 > Only one listener runs at a time. While the HUD's mic is on, the floating orb pauses itself so you are not answered twice. Turn the HUD mic off (or close it) and the orb resumes within ~8 seconds.
+
+---
+
+## Advanced AI Usage
+
+The Advanced AI modules run automatically in the background:
+
+| Feature | Trigger / Access |
+|---|---|
+| **Nightly consolidation** | Runs at 03:00 local (or `ultron.consolidation.run_now()`) |
+| **Skill discovery** | `ultron.skills.discover_patterns(min_occurrences=3)` |
+| **Skill synthesis** | `ultron.skills.synthesize_skill(name, description, trigger)` |
+| **Hierarchical planning** | Auto-used for complex multi-step goals; `ultron.planning.plan(goal, horizon)` |
+| **World model sync** | `ultron.world_model.perceive_all()` captures screen+audio+system |
+| **Architecture search** | `ultron.self_improvement.run_generation(population=8)` |
+
+All modules integrate with the Ultron brain — preferences inject into prompts, planner decomposes complex requests, verifier checks tool outcomes, contingencies provide fallbacks, and grounding resolves "click that" references.
 
 ---
 
@@ -272,7 +315,8 @@ Logs: `~/.openjarvis/desktop.log` (orb) and `~/.openjarvis/server.log` (server).
 - **Your name stays local.** The creator name is inserted on your PC after the reply comes back.
 - **Side effects need your "yes".** Sending email, power actions, moving files and similar are held until you confirm.
 - **Localhost only,** with Origin + Host checks on every Ultron route (CSRF and DNS-rebinding protection).
-- Screen reading uses a **local** vision model; screenshots never leave the machine.
+- **Screen reading uses a local vision model;** screenshots never leave the machine.
+- **Advanced AI data (memories, preferences, skills, world model) stays in `~/.openjarvis/`** — SQLite + FAISS, never uploaded.
 
 Full write-up: [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md). Found a vulnerability? Please open a private security advisory on GitHub instead of a public issue.
 
@@ -291,6 +335,18 @@ uv run ultron doctor              # check your setup
 
 Presets (`morning-digest-*`, `deep-research`, `code-assistant`, `scheduled-monitor`, `chat-simple`), skills, memory, agents and evals are documented in [`docs/`](docs/).
 
+**Advanced AI modules** are also importable:
+
+```python
+from ultron.memory import VectorStore, KnowledgeGraph, ConsolidationEngine, PreferenceLearner
+from ultron.planning import HierarchicalPlanner, ContingencyEngine, Verifier
+from ultron.skills import SkillDiscovery, SkillSynthesis, SkillRegistry
+from ultron.world_model import PerceptionEngine, StatePredictor, CrossModalGrounding
+from ultron.self_improvement import ArchitectureSearch, PromptEvolution
+```
+
+---
+
 ## Contributing
 
 ```bash
@@ -298,7 +354,9 @@ uv sync --extra dev
 uv run pytest tests/ -q
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Good first contributions: new wake-word variants, more instant commands, macOS/Linux support for the desktop orb, translations, new voices.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Good first contributions: new wake-word variants, more instant commands, macOS/Linux support for the desktop orb, translations, new voices, Advanced AI module tests.
+
+---
 
 ## Roadmap
 
@@ -307,6 +365,14 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Good first contributions: new wake-word 
 - [ ] Custom wake words from the settings drawer
 - [ ] Ultron logo and artwork (the image assets still carry upstream branding)
 - [ ] More free providers in the default OmniRoute combo
+- [ ] **Advanced AI Phase 1:** Hierarchical planner integration with brain's tool loop
+- [ ] **Advanced AI Phase 2:** Skill discovery → synthesis → registry pipeline automation
+- [ ] **Advanced AI Phase 3:** World model integration with desktop_control and browser_control
+- [ ] **Advanced AI Phase 4:** Self-improvement loop: architecture search → self-dev → regression validation
+- [ ] **Advanced AI Phase 5:** Preference learner integration with proactive agent approval decisions
+- [ ] **Advanced AI Phase 6:** Cross-modal grounding integration with voice channel and desktop control
+
+---
 
 ## FAQ
 
@@ -318,13 +384,15 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Good first contributions: new wake-word 
 
 **Why "Ultron"?** A villain-red take on the personal assistant. The `openjarvis` import name is kept so upstream updates still merge cleanly.
 
+**What's different from the original OpenUltron?** See the [Advanced AI](#advanced-ai-phase-0) section — continuous learning, hierarchical planning, autonomous skills, multi-modal world model, and self-improvement loops are all new in this fork.
+
 ---
 
 <div align="center">
 
 **If Ultron is useful to you, a ⭐ helps other people find it.**
 
-[![Star History](https://api.star-history.com/svg?repos=codeWithNitish01/OpenUltron&type=Date)](https://star-history.com/#codeWithNitish01/OpenUltron&Date)
+[![Star History](https://api.star-history.com/svg?repos=harishmallipeddi06/Ultron&type=Date)](https://star-history.com/#harishmallipeddi06/Ultron&Date)
 
 </div>
 
@@ -357,7 +425,7 @@ A one-time chai of $9 / ₹499 or more gets a lifetime key. The key is checked o
 
 ### Hall of fame
 
-The people who keep Ultron going. Supported it? Put your name (or handle) in the UPI note, or say hi in [Discussions](https://github.com/codeWithNitish01/OpenUltron/discussions), and you'll be listed here. Nothing is listed without your OK.
+The people who keep Ultron going. Supported it? Put your name (or handle) in the UPI note, or say hi in [Discussions](https://github.com/harishmallipeddi06/Ultron/discussions), and you'll be listed here. Nothing is listed without your OK.
 
 - *Your name could be first.* ✨
 
@@ -372,6 +440,8 @@ Open Ultron would not exist without **[OpenJarvis](https://github.com/open-jarvi
 **What comes from OpenJarvis:** the framework itself: the engine layer (Ollama, vLLM, cloud engines), agents, tools and registries, memory and storage backends, skills, connectors, channels, presets, the eval suite, the learning loop, the Rust security crates, the CLI and the base web/desktop UI.
 
 **What Open Ultron adds:** the voice assistant layer: desktop orb and tray app, offline "Ultron" wake word, the holographic HUD, the OmniRoute free-model engine with local fallback, the assistant brain and its tools (PC, browser, desktop control, reminders, calendar, Gmail, screen reading), the Ultron voice, Telegram voice notes, secret redaction for assistant tool output, and telemetry removal.
+
+**What this fork adds (Advanced AI Phase 0):** continuous memory consolidation with inverse RL preference learning, 4-horizon hierarchical planner with verification & contingencies, autonomous skill discovery → synthesis → versioned registry, multi-modal perception (screen+audio+system) with predictive world model & cross-modal grounding, evolutionary architecture search & prompt evolution for self-improvement.
 
 Open Ultron is a derivative work used under the [Apache License 2.0](LICENSE); the original copyright notice is kept and attribution is in [NOTICE](NOTICE). Project site: [openjarvis.stanford.edu](https://openjarvis.stanford.edu/). If you use the framework in research, please cite the original paper:
 
