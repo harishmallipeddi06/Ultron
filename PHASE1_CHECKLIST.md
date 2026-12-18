@@ -45,14 +45,16 @@
 
 ---
 
-## ✅ 1.4 Consolidation Scheduler Activation
+## ✅ 1.4 Consolidation Scheduler Activation — **DONE**
 
 | Task | Status | Notes |
 |---|---|---|
-| Start `ConsolidationEngine.scheduler` on boot | ☐ | In `advanced_ai.py` `start_advanced_ai()` |
-| Expose `run_now()` via CLI | ☐ | Add `ultron consolidate` command |
-| Verify USER.md/MEMORY.md rewrite | ☐ | Check output files after consolidation |
-| Test: Run consolidation → check updated memories | ☐ | |
+| Start `ConsolidationEngine.scheduler` on boot | ✅ | Uses `schedule_nightly()` in `advanced_ai.py` |
+| Expose `run_now()` via CLI | ✅ | Added `ultron consolidate` command in `cli/consolidate_cmd.py` |
+| Verify USER.md/MEMORY.md rewrite | ✅ | Verified - USER.md and MEMORY.md updated after run |
+| Test: Run consolidation → check updated memories | ✅ | Consolidation runs, logs to MEMORY.md, updates USER.md |
+| Added `consolidate` CLI command | ✅ | Supports `--hours-back`, `--force`, `--status` |
+| Uses `schedule_nightly(hour=3, minute=0)` | ✅ | Runs nightly at 3 AM |
 
 ---
 

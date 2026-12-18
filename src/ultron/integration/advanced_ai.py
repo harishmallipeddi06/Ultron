@@ -29,22 +29,13 @@ def start_advanced_ai() -> None:
 
 def _consolidation_scheduler() -> None:
     """Run nightly memory consolidation (dream cycle)."""
+    from ultron.memory.consolidation import schedule_nightly
+
+    # Start the scheduler thread from consolidation module
+    schedule_nightly(hour=3, minute=0)
+    # Keep this thread alive (schedule_nightly starts daemon thread)
     while True:
-        try:
-            now = time.localtime()
-            # Run at 3 AM daily
-            if now.tm_hour == 3 and now.tm_min < 15:
-                logger.info("Running nightly memory consolidation...")
-                from ultron.memory.consolidation import run_consolidation
-                result = run_consolidation()
-                logger.info(f"Consolidation complete: {result}")
-                # Sleep until next day
-                time.sleep(24 * 3600)
-            else:
-                time.sleep(300)  # Check every 5 minutes
-        except Exception as e:
-            logger.warning(f"Consolidation scheduler error: {e}")
-            time.sleep(300)
+        time.sleep(24 * 3600)
 
 
 def _skill_discovery_scheduler() -> None:

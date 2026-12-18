@@ -105,6 +105,7 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     from ultron.cli.channel_cmd import channel
     from ultron.cli.channels_cmd import channels
     from ultron.cli.chat_cmd import chat
+    from ultron.cli.consolidate_cmd import consolidate
     from ultron.cli.compose_cmd import compose
     from ultron.cli.config_cmd import config
     from ultron.cli.connect_cmd import connect
@@ -140,6 +141,7 @@ if not _DATA_BOUNDARY_BOOTSTRAP:
     cli.add_command(serve, "serve")
     cli.add_command(model, "model")
     cli.add_command(memory, "memory")
+    cli.add_command(consolidate, "consolidate")
     cli.add_command(mine, "mine")
     cli.add_command(pearl, "pearl")
     cli.add_command(telemetry, "telemetry")
