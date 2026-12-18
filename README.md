@@ -1,207 +1,194 @@
 <div align="center">
 
-<img src="assets/ultron-banner.png" alt="Open Ultron: the glowing red neural orb next to the word ULTRON" width="820">
+<img src="assets/ultron-banner.png" alt="ULTRON: the glowing red neural orb next to the word ULTRON" width="820">
 
-# Open Ultron
+# ULTRON
 
-### Your own voice AI assistant, running on your PC, for $0 — now with **Advanced AI**: continuous learning, hierarchical planning, autonomous skills, multi-modal perception, and self-improvement loops.
+### Your personal AI that **learns you**, **plans ahead**, **builds its own skills**, **sees your world**, and **improves itself** — all running locally on your PC, for $0.
 
-Say **"Ultron"**. Ask anything. Get a spoken answer in under a second.<br>
-Free cloud models when they're faster, a local model when you're offline, and your data stays on your machine.<br>
-**It knows your voice:** Ultron answers only you. Not the TV, not a video, not a guest, not its own voice.
+Say **"Ultron"**. Get a spoken answer in under a second. Free cloud models when online, local LLM when offline. Your data never leaves your machine. **It knows your voice** — answers only you, ignores the TV, videos, guests, and its own speakers.
 
 [![Stars](https://img.shields.io/github/stars/harishmallipeddi06/Ultron?style=social)](https://github.com/harishmallipeddi06/Ultron/stargazers)
 [![License](https://img.shields.io/badge/license-Apache%202.0-green)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11%E2%80%933.13-blue)](pyproject.toml)
-[![Local-first](https://img.shields.io/badge/local--first-127.0.0.1%20only-red)](#privacy-and-security)
+[![Local-first](https://img.shields.io/badge/local--first-127.0.0.1%20only-red)](#privacy--security)
 [![Built on OpenJarvis](https://img.shields.io/badge/built%20on-OpenJarvis%20(Stanford)-8c1515)](https://github.com/open-jarvis/OpenJarvis)
-[![Advanced AI](https://img.shields.io/badge/Advanced%20AI-Phase%200%20Complete-ff6b35)](#advanced-ai-phase-0)
+[![Advanced AI](https://img.shields.io/badge/Advanced%20AI-Phase%200%20Complete-ff6b35)](#advanced-ai--what-makes-this-ultron-unique)
 
-[Quick start](#1-install) · [Free API keys](#3-free-nvidia-nemotron-api-key) · [Local LLM](#2-local-llm-ollama) · [Advanced AI](#advanced-ai-phase-0) · [Privacy](#privacy-and-security) · [Credits](#credits-openjarvis) · [Support](#support-ultron)
+[Quick start](#-quick-start) · [Free API keys](#-free-cloud-brain) · [Local LLM](#-local-llm-ollama) · [Advanced AI](#advanced-ai--what-makes-this-ultron-unique) · [Privacy](#privacy--security) · [Credits](#credits-openjarvis) · [Support](#support-ultron)
 
 <img src="assets/ultron-demo.gif" alt="The Ultron neural orb moving through its states: idle, wake word, listening, thinking (easy, normal, hard), using a tool, speaking, done and error" width="560">
 
 </div>
 
-> **Standing on the shoulders of giants.** Open Ultron is built on **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)**, the local-first personal AI framework by **Jon Saad-Falcon, Avanika Narayan and the team at Stanford's [Hazy Research](https://hazyresearch.stanford.edu/) and [Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([paper](https://arxiv.org/abs/2605.17172) · [project site](https://openjarvis.stanford.edu/)). All of the agent, memory, skills and eval machinery is theirs. Ultron adds the voice assistant on top. Please go star **[their repo](https://github.com/open-jarvis/OpenJarvis)** too. Full credits [below](#credits-openjarvis).
+---
+
+> **Standing on the shoulders of giants.** ULTRON is built on **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)**, the local-first personal AI framework by **Jon Saad-Falcon, Avanika Narayan and the team at Stanford's [Hazy Research](https://hazyresearch.stanford.edu/) and [Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([paper](https://arxiv.org/abs/2605.17172) · [project site](https://openjarvis.stanford.edu/)). All core agent, memory, skills and eval machinery is theirs. ULTRON adds the voice assistant layer + **Advanced AI (Phase 0)**. Please go star **[their repo](https://github.com/open-jarvis/OpenJarvis)** too. Full credits [below](#credits-openjarvis).
 
 ---
 
-## Why Ultron?
+## 🧠 Advanced AI — What Makes This ULTRON Unique
 
-Most "personal" assistants send every word you say to someone else's server and charge you monthly for it. Ultron flips that:
+This isn't just another voice assistant. ULTRON includes a **full Advanced AI stack (Phase 0 complete)** that runs entirely on your machine — no cloud dependency, no subscription, no data leaving your PC.
 
-| | Typical cloud assistant | **Open Ultron** |
+| Capability | What It Does | Why It Matters |
 |---|---|---|
-| Cost | Subscription | **Free** (NVIDIA + OpenRouter free tiers, or 100% local) |
-| Wake word + speech-to-text | In the cloud | **On your CPU, offline** |
-| Works offline | No | **Yes**, falls back to Ollama automatically |
-| Screen reading | Uploads screenshots | **Local vision model**, screenshots never leave |
-| Your name / identity | Sent to the model | **Kept on your PC**, swapped in after the reply |
-| Who it obeys | Anyone in the room, even a YouTube video saying the wake word | **Only your voice** (voiceprint learned on your PC, never uploaded) |
-| Risky actions (send email, shutdown) | Often just happen | **Held until you say "yes"** |
-| Open source | No | **Apache 2.0** |
+| **Continuous Learning & Memory** | Episodic + Semantic fusion, nightly "dream cycle" consolidation, inverse RL preference learning from your approvals/denials/corrections | ULTRON *remembers* what you like, how you work, and gets better at serving you over time — automatically |
+| **Hierarchical Planning (H0→H3)** | 4-horizon planner: H0 (immediate tool use) → H1 (session goals) → H2 (daily/weekly) → H3 (strategic), with verification & pre-computed contingencies | Complex requests ("set up a new project with tests, CI, and docs") decompose into verified, fault-tolerant steps |
+| **Autonomous Skill Acquisition** | Discovers patterns in your tool usage → synthesizes Python skills via LLM → tests → installs with versioning & rollback | ULTRON *writes its own tools* for your recurring workflows — email triage, data pipelines, browser automation, anything |
+| **Multi-Modal World Model** | Unified perception (screen via vision, audio via Whisper, system telemetry, active app), predictive state transitions, cross-modal grounding ("click that" → finds UI element → executes) | ULTRON *sees and understands your desktop* — not just text, but visual layout, running apps, system state |
+| **Self-Improvement Loops** | Evolutionary architecture search (tool sets, prompts, routing), genetic prompt evolution, model routing optimization — validated against regression suites | ULTRON *optimizes its own brain* — discovers better prompt templates, tool configs, model routing strategies |
+
+**All Advanced AI modules live in `src/ultron/{memory,planning,skills,world_model,self_improvement,integration}/`** and integrate natively with the Ultron brain, tools, and safety systems.
 
 ---
 
-## 🚀 Advanced AI — Phase 0 Complete
+## ✨ Features
 
-Your Ultron now includes a **full Advanced AI stack** that runs entirely on your machine:
+### 🔐 Voice ID — It Only Listens to You
+On first start, ULTRON asks you to read three short sentences and learns your voiceprint. After that, it ignores every other voice: TV, videos, guests, voice notes, its own speakers. The voiceprint is a small local file in `~/.openjarvis`, never uploaded. Say *"learn my voice"* to redo it, *"forget my voice"* to disable.
 
-| Capability | What it does | Modules |
-|---|---|---|
-| **Continuous Learning & Memory** | Episodic + Semantic fusion, nightly "dream cycle" consolidation, inverse RL preference learning from your approvals/denials | `memory/vector_store.py`, `knowledge_graph.py`, `consolidation.py`, `preference_learner.py` |
-| **Hierarchical Planning** | 4-horizon planner: H0 (immediate tool use) → H1 (session goals) → H2 (daily/weekly) → H3 (strategic), with verification & pre-computed contingencies | `planning/hierarchical_planner.py`, `contingency_engine.py`, `verifier.py` |
-| **Autonomous Skill Acquisition** | Discovers patterns in your tool usage → synthesizes Python skills via LLM → tests → installs with versioning & rollback | `skills/discovery.py`, `synthesis.py`, `registry.py` |
-| **Multi-Modal World Model** | Unified perception (screen via vision, audio via Whisper, system telemetry, active app), predictive state transitions, cross-modal grounding ("click that" → finds UI element → executes) | `world_model/perception.py`, `predictor.py`, `grounding.py` |
-| **Self-Improvement Loops** | Evolutionary architecture search (tool sets, prompts, routing), genetic prompt evolution, model routing optimization — all validated against regression suites | `self_improvement/architecture_search.py`, `prompt_evolution.py` |
+### 🎙️ Hands-Free Voice — Fully Offline
+Offline "Ultron" wake word (openWakeWord) + faster-whisper speech-to-text on CPU. Deep metallic voice via Edge neural TTS (or fully offline Windows SAPI). **Zero audio leaves your PC** — only the transcribed text goes to the model.
 
-All Advanced AI modules are in `src/ultron/{memory,planning,skills,world_model,self_improvement,integration}/` and integrate with the existing Ultron brain, tools, and safety systems.
+### 🔴 Floating Orb + Holographic HUD
+Always-on-top neural orb on your desktop, and a full-screen sci-fi HUD at `http://localhost:5173/ultron` with live transcript. The orb is a live WebGL2 dust cloud: ripples as you talk, folds tighter the harder it thinks, spins rings while tools run, pulses as it speaks. Open `/ultron?orbdemo` to tour every state.
+
+### 🤖 Two Looks: Orb OR Humanoid Sentinel
+Prefer a face? Switch to the **humanoid** — a full-screen Sentinel hologram that listens, thinks, and speaks with the same states. Say *"Ultron, humanoid mode"* / *"back to the orb"*, or pick in Settings → Look.
+
+<img src="assets/ultron-looks.png" alt="The Ultron HUD side by side: the red neural orb on the left, the humanoid Sentinel hologram on the right" width="820">
+
+### 🎯 Pilot Mode — ULTRON Drives Your PC
+Say *"pilot mode"* (or press **PILOT** in the HUD), then command: *"open Calculator and add 12 and 30"*. A red AI cursor flies to each button and clicks it while you watch. Reuses open windows/tabs, asks "yes?" before risky actions, stops instantly on Esc×2 or mouse move. Windows only, free models.
+
+<img src="assets/pilot-demo.gif" alt="Pilot mode: asked to add 12 and 30, then multiply 7 by 8, a red AI cursor clicks Calculator's buttons by itself and gets 42, then 56" width="600">
+
+### ⚡ Sub-Second Instant Commands
+Time, volume, media, brightness, lock, app launch — **~0.1 s, no model call**. Cloud replies stream sentence-by-sentence.
+
+### 🆓 Free Cloud Brain — OmniRoute
+NVIDIA Nemotron + OpenRouter `:free` models via [OmniRoute](https://github.com/cheaper-inference/OmniRoute) with automatic failover. Or skip OmniRoute and use Gemini, OpenAI, Claude, GLM, DeepSeek, or any OpenAI-compatible endpoint directly.
+
+### 🏠 Local Fallback — Ollama
+Any Ollama model (default `qwen3.5:2b`, runs on 4 GB GPU / CPU). Fully offline mode: just skip API keys.
+
+### 🧰 Real Tools That Do Things
+Weather, web search, reminders + morning brief, Google Calendar, Gmail (read + draft), memory, files, clipboard, media keys, open/close apps, browser automation, "what's on my screen" (local vision model).
+
+### 📱 Telegram Bot
+Text or voice notes in, voice replies out, locked to your chat only.
+
+### 🛡️ Safety Built In
+Secret/OTP/card redaction before cloud, approval gates on side effects, action log, CSRF + DNS-rebinding protection, localhost-only binding.
+
+### 🧪 Full OpenJarvis Framework
+Agents, skills, presets, memory backends, evals, learning loop — all via `ultron` CLI.
 
 ---
 
-## Features
-
-- 🔐 **Voice ID: it only listens to you.** On first start Ultron asks you to read three short sentences and learns your voice. After that it ignores every other voice: the TV, a video, a guest, a voice note someone plays, and its own speakers. Nobody can take over your assistant by talking to it. The voiceprint is a small file in `~/.openjarvis`, made by a local model, and never leaves your PC. Say "learn my voice" to redo it, or "forget my voice" to turn it off (both are also in Settings → Your voice).
-- 🎙️ **Hands-free voice.** Offline "Ultron" wake word + faster-whisper speech-to-text, a deep metallic voice (Edge neural TTS, or fully offline SAPI).
-- 🔴 **Floating orb + holographic HUD.** An always-on-top neural orb on your desktop, and a full-screen sci-fi HUD with live transcript at `/ultron`.
-- 🧠 **A neural orb that shows its work.** The HUD's core is a live WebGL2 dust cloud: it ripples as you talk, folds tighter the harder Ultron thinks, spins two rings while a tool runs and pulses as it speaks. Open `/ultron?orbdemo` to tour every state; Settings → Core switches back to the classic sphere.
-- 🤖 **Two looks: the orb OR a humanoid.** Prefer a face to a sphere? Switch to the **humanoid**, a full-screen Sentinel hologram that listens, thinks and speaks with the same states. Say *"Ultron, humanoid mode"* (or *"back to the orb"*), or pick it in Settings → Look. Your choice is remembered.
-
-  <img src="assets/ultron-looks.png" alt="The Ultron HUD side by side: the red neural orb on the left, the humanoid Sentinel hologram on the right" width="820">
-- 🎯 **Pilot mode: Ultron drives your PC.** Say *"pilot mode"* (or press **PILOT** in the HUD), then tell it what to do: *"open Calculator and add 12 and 30"*. A red AI cursor flies to each button and clicks it while you watch. It reuses windows and browser tabs that are already open, asks "yes?" before anything risky, and stops the moment you press Esc twice or move your mouse. Windows only, free models.
-
-  <img src="assets/pilot-demo.gif" alt="Pilot mode: asked to add 12 and 30, then multiply 7 by 8, a red AI cursor clicks Calculator's buttons by itself and gets 42, then 56" width="600">
-- ⚡ **Sub-second replies.** Instant local path for time, volume, media, brightness, lock and app launching (~0.1 s, no model call). Cloud replies stream sentence by sentence.
-- 🆓 **Free cloud brain.** NVIDIA Nemotron + OpenRouter `:free` models through [OmniRoute](https://github.com/cheaper-inference/OmniRoute), with automatic fallback between them.
-- 🏠 **Local fallback.** Any [Ollama](https://ollama.com) model (default `qwen3.5:2b`, runs on a 4 GB GPU).
-- 🧰 **Real tools.** Weather, web search, reminders + morning brief, Google Calendar, Gmail (read + draft), memory, files, clipboard, media keys, open/close apps, browser automation, "what's on my screen".
-- 📱 **Telegram bot.** Text or voice notes in, voice replies out, locked to your own chat.
-- 🛡️ **Safety built in.** Secret/OTP/card redaction before anything reaches a model, approval gates on side effects, an action log, CSRF + DNS-rebinding protection.
-- 🧪 **The whole OpenJarvis framework.** Agents, skills, presets, memory backends, evals and the learning loop are all still here via the `ultron` CLI.
-- 🧠 **Advanced AI (Phase 0).** Continuous memory consolidation, hierarchical planning with contingencies, autonomous skill synthesis, multi-modal perception & grounding, evolutionary self-improvement — all local, all yours.
-
----
-
-## How it fits together
+## 🏗️ Architecture — How It Fits Together
 
 ```
- you ──voice──▶ orb / HUD ──▶ Ultron server (127.0.0.1:8000)
+ you ──voice──▶ orb / HUD ──▶ ULTRON server (127.0.0.1:8000)
                                    │
                                    ├──▶ OmniRoute (127.0.0.1:20128) ──▶ NVIDIA Nemotron (free)
                                    │                                 └─▶ OpenRouter :free models
-                                   ├──▶ Ollama (127.0.0.1:11434) ── local fallback + vision
+                                   ├──▶ Ollama (127.0.0.1:11434) ──▶ local fallback + vision
                                    └──▶ Advanced AI Modules
-                                         ├── Memory: Vector Store + Knowledge Graph + Nightly Consolidation
-                                         ├── Planning: H0–H3 Planner + Contingency Engine + Verifier
-                                         ├── Skills: Discovery → Synthesis → Registry
-                                         ├── World Model: Perception + Predictor + Grounding
-                                         └── Self-Improvement: Architecture Search + Prompt Evolution
+                                         ├── Memory: Vector Store + Knowledge Graph + Nightly Consolidation + Preference Learner
+                                         ├── Planning: H0–H3 Hierarchical Planner + Contingency Engine + Adversarial Verifier
+                                         ├── Skills: Discovery → Synthesis → Versioned Registry (install/uninstall/rollback)
+                                         ├── World Model: Perception (screen+audio+system) + Predictor + Cross-Modal Grounding
+                                         └── Self-Improvement: Architecture Search + Prompt Evolution (regression-validated)
 ```
 
-Everything listens on `127.0.0.1` only. Nothing is reachable from your network.
+**Everything listens on `127.0.0.1` only. Nothing is reachable from your network.**
 
 ---
 
-## Requirements
+## 📋 Requirements
 
 | | |
 |---|---|
-| OS | Windows 10/11 for the desktop orb and PC control. The server, CLI and HUD also run on macOS/Linux. |
-| Python | 3.11 – 3.13 |
-| [uv](https://docs.astral.sh/uv/getting-started/installation/) | Python package manager |
-| [Node.js](https://nodejs.org) 22+ | HUD frontend + OmniRoute |
-| [Ollama](https://ollama.com/download) | Local models (optional but recommended) |
-| [Rust](https://rustup.rs) | Only for the native extension (`--group desktop-native`) |
-| A microphone | For voice |
+| **OS** | Windows 10/11 (desktop orb + PC control). Server, CLI, HUD also run on macOS/Linux. |
+| **Python** | 3.11 – 3.13 |
+| **uv** | [Python package manager](https://docs.astral.sh/uv/getting-started/installation/) |
+| **Node.js** | 22+ (HUD frontend + OmniRoute) |
+| **Ollama** | [Local models](https://ollama.com/download) (optional but recommended) |
+| **Rust** | Only for native extension (`--group desktop-native`) |
+| **Microphone** | For voice |
 
 ---
 
-## 1. Install
+## 🚀 Quick Start
 
-> For a non-interactive / agent-driven PC voice-assistant setup checklist, see [`docs/getting-started/voice-assistant.md`](docs/getting-started/voice-assistant.md).
+> Non-interactive setup checklist: [`docs/getting-started/voice-assistant.md`](docs/getting-started/voice-assistant.md)
 
 ```bash
+# 1. Clone your ULTRON
 git clone https://github.com/harishmallipeddi06/Ultron.git
 cd Ultron
+
+# 2. Install Python deps (desktop + voice + browser + native)
 uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser --group desktop-native
+
+# 3. Install HUD frontend
 cd frontend && npm install && cd ..
+
+# 4. (Optional) Drop --group desktop-native if no Rust — works fine, just slower
 ```
 
-Drop `--group desktop-native` if you do not have Rust installed; everything still works, a little slower.
+---
+
+## 🏠 Local LLM (Ollama)
+
+```bash
+# 1. Install & start Ollama
+#    https://ollama.com/download
+
+# 2. Pull default fallback (~2 GB, runs on 4 GB VRAM or CPU)
+ollama pull qwen3.5:2b
+
+# 3. Verify
+ollama run qwen3.5:2b "Say hi in five words"
+```
+
+**Want a different model?** Pull it and set `OMNIROUTE_LOCAL_FALLBACK=<model>` in your keys file (step 5). Same model used for screen reading unless `ULTRON_VISION_MODEL` is set.
+
+**Fully offline?** Skip cloud keys. ULTRON answers from Ollama whenever OmniRoute is unreachable (~2–3 s first word on mid GPU vs <1 s cloud).
 
 ---
 
-## 2. Local LLM (Ollama)
+## ☁️ Free Cloud Brain
 
-1. Install Ollama from [ollama.com/download](https://ollama.com/download) and start it.
-2. Pull the default fallback model (≈2 GB, runs on 4 GB VRAM or CPU):
+### Option A: OmniRoute (recommended — auto failover between free models)
 
-   ```bash
-   ollama pull qwen3.5:2b
-   ```
+```bash
+npm install -g omniroute
+omniroute --no-open
+# Windows: set OMNIROUTE_SERVER_HOST=127.0.0.1 first (desktop app does this)
+```
 
-3. Check it answers:
+1. Open **http://127.0.0.1:20128**
+2. Add **NVIDIA** provider (`nvapi-…` key from [build.nvidia.com](https://build.nvidia.com))
+3. Add **OpenRouter** provider (`sk-or-…` key from [openrouter.ai](https://openrouter.ai)) — optional but recommended
+4. Create combo named exactly **`ultron-free`** with models in order:
+   1. NVIDIA Nemotron (lightning/nano first, bigger second)
+   2. OpenRouter `:free` models
+5. Keep client API-key auth **OFF** (local calls need no key)
 
-   ```bash
-   ollama run qwen3.5:2b "Say hi in five words"
-   ```
+> **Stable storage key:** Put `STORAGE_ENCRYPTION_KEY=<openssl rand -hex 32>` in `~/.omniroute/.env` or keys become unreadable after restart.
 
-Want a different local model? Pull it and set `OMNIROUTE_LOCAL_FALLBACK=<model>` (step 5). The same model is used for "what's on my screen" unless you set `ULTRON_VISION_MODEL`.
+### Option B: Direct Provider (skip OmniRoute)
 
-**Fully offline?** Skip steps 3–4. Ultron answers from Ollama whenever OmniRoute is unreachable. Expect slower replies (≈2–3 s to first word on a mid-range GPU vs. under 1 s on the cloud).
-
----
-
-## 3. Free NVIDIA Nemotron API key
-
-NVIDIA hosts Nemotron models for free (rate-limited) on its developer API.
-
-1. Go to **[build.nvidia.com](https://build.nvidia.com)** and sign in or create a free NVIDIA Developer account.
-2. Search for **Nemotron** and open a model page.
-3. Click **Get API Key** (sometimes shown as *Generate API Key*) and copy the key. It starts with `nvapi-`.
-4. Keep it somewhere safe. You will paste it into OmniRoute in the next step, and optionally into `cloud-keys.env`.
-
-**Optional second provider: OpenRouter.** Sign in at [openrouter.ai](https://openrouter.ai), open **Keys** → **Create Key** (starts with `sk-or-`). Models whose name ends in `:free` cost nothing. Having two providers means one being rate-limited does not stop Ultron.
-
-> Free tiers change. If a model disappears, pick another free one in OmniRoute; no code changes needed.
-
----
-
-## 4. OmniRoute (free model router)
-
-OmniRoute is a local OpenAI-compatible gateway. Ultron sends every chat to it, and it tries your free models in order, falling back automatically.
-
-1. Install and start it:
-
-   ```bash
-   npm install -g omniroute
-   omniroute --no-open
-   ```
-
-   On Windows, set `OMNIROUTE_SERVER_HOST=127.0.0.1` first so it only listens locally (the desktop app does this for you).
-
-2. Open the dashboard at **http://127.0.0.1:20128**.
-3. Under providers, add **NVIDIA** with your `nvapi-…` key, and **OpenRouter** with your `sk-or-…` key if you have one.
-4. Create a **combo** named exactly **`ultron-free`** and add models in this order:
-   1. an NVIDIA Nemotron model (fast "lightning"/"nano" variants first, bigger ones second)
-   2. one or two OpenRouter `:free` models
-5. Keep client API-key auth **off** for local use. Ultron calls OmniRoute from the same machine without a key.
-
-> **Keep OmniRoute's storage key stable.** OmniRoute encrypts saved provider keys. Put a fixed `STORAGE_ENCRYPTION_KEY` in `~/.omniroute/.env` (any long random string, e.g. `openssl rand -hex 32`). Without it, your saved keys become unreadable after a restart.
-
-Using a different combo name? Set `OMNIROUTE_MODELS=<name>`.
-
-### Or skip OmniRoute: use Gemini, OpenAI, Claude, GLM or any other AI directly
-
-Put two lines in your keys file (step 5) and Ultron talks to that provider itself:
-
+Put in your keys file:
 ```ini
 ULTRON_PROVIDER=gemini
 GEMINI_API_KEY=your-key
 ```
 
-| `ULTRON_PROVIDER` | Key name | Default model |
+| Provider | Key | Default Model |
 |---|---|---|
 | `gemini` | `GEMINI_API_KEY` ([Google AI Studio](https://aistudio.google.com/apikey)) | `gemini-3.8-flash` |
 | `openai` | `OPENAI_API_KEY` | `gpt-6-luna` |
@@ -210,32 +197,30 @@ GEMINI_API_KEY=your-key
 | `deepseek` | `DEEPSEEK_API_KEY` | `deepseek-chat` |
 | `openrouter` | `OPENROUTER_API_KEY` | `nvidia/nemotron-3.5-lightning:free` |
 | `nvidia` | `NVIDIA_API_KEY` | `nvidia/nemotron-3.5-lightning-30b-a3b` |
-| `custom` | `ULTRON_API_KEY`, plus `ULTRON_API_BASE=https://…/v1` | set `ULTRON_BRAIN_MODEL` |
-
-`custom` covers any other OpenAI-compatible service (Groq, Mistral, Together, LM Studio and so on). `ULTRON_BRAIN_MODEL=<model>` picks another model from your provider. If the provider fails, Ultron falls back to your local Ollama model. One provider at a time: for automatic failover between several, use OmniRoute.
+| `custom` | `ULTRON_API_KEY` + `ULTRON_API_BASE` | set `ULTRON_BRAIN_MODEL` |
 
 ---
 
-## 5. Your keys file
+## 🔑 Your Keys File
 
-Create `~/.openjarvis/cloud-keys.env` (on Windows: `C:\Users\<you>\.openjarvis\cloud-keys.env`). The desktop app loads it at start and never logs the values. It lives outside the repo, so it can never be committed.
+Create `~/.openjarvis/cloud-keys.env` (Windows: `C:\Users\<you>\.openjarvis\cloud-keys.env`). **Never committed — lives outside repo.**
 
 ```ini
-# Required for the cloud brain (also stored in OmniRoute)
+# Cloud brain (also stored in OmniRoute if using it)
 NVIDIA_API_KEY=nvapi-xxxxxxxx
 OPENROUTER_API_KEY=sk-or-xxxxxxxx
 
-# Optional: your name. Swapped in on THIS PC only, never sent to a cloud model.
+# Your name — swapped in locally only, never sent to cloud
 ULTRON_CREATOR=YourName
 
-# Optional: Telegram bot (get a token from @BotFather)
+# Optional: Telegram bot (@BotFather)
 TELEGRAM_BOT_TOKEN=
 
-# Optional: Gmail read + draft (use a Google "App password", not your real password)
+# Optional: Gmail (App password, not real password)
 GMAIL_ADDRESS=
 GMAIL_APP_PASSWORD=
 
-# Optional: Google Calendar secret iCal URL (Calendar settings → "Secret address in iCal format")
+# Optional: Google Calendar (Secret iCal URL)
 GOOGLE_CALENDAR_ICS=
 
 # Optional tuning
@@ -243,8 +228,7 @@ ULTRON_HOME_CITY=
 OMNIROUTE_LOCAL_FALLBACK=qwen3.5:2b
 ```
 
-Then set the model in `~/.openjarvis/config.toml`:
-
+Then set model in `~/.openjarvis/config.toml`:
 ```toml
 [intelligence]
 default_model = "ultron-free"
@@ -252,91 +236,46 @@ default_model = "ultron-free"
 
 ---
 
-## 6. Run it
+## ▶️ Run It
 
-**Windows (desktop app with the orb):**
+### Windows (desktop app — orb + tray + HUD)
 
 ```powershell
 .venv\Scripts\pythonw.exe -m ultron.ultron_desktop --open
 ```
 
-or double-click **`scripts/tools/start_ultron.bat`**. This starts OmniRoute and the Ultron server hidden, shows the tray icon and floating orb, and opens the HUD. Right-click the orb or tray icon for options (mute mic, private offline voice, quit).
+**Or double-click** `scripts/tools/start_ultron.bat` — starts OmniRoute + server hidden, shows tray icon + floating orb + opens HUD. Right-click orb/tray for options (mute mic, private offline voice, quit).
 
-**Any OS (server + HUD in the browser):**
+### Any OS (server + HUD in browser)
 
 ```bash
 uv run ultron gui
+# Then open http://localhost:5173/ultron
 ```
 
-Then open **http://localhost:5173/ultron**.
+**Talk to it:** Say **"Ultron"**, then your question. Or click the core in the HUD.
 
-**Talk to it:** say **"Ultron"**, then your question. Or click the core in the HUD.
-
-> Only one listener runs at a time. While the HUD's mic is on, the floating orb pauses itself so you are not answered twice. Turn the HUD mic off (or close it) and the orb resumes within ~8 seconds.
+> Only one listener runs at a time. HUD mic active → orb pauses. Close HUD mic → orb resumes in ~8 s.
 
 ---
 
-## Advanced AI Usage
+## 🧠 Advanced AI — Usage
 
-The Advanced AI modules run automatically in the background:
+The Advanced AI modules run automatically in background schedulers. You can also drive them manually:
 
-| Feature | Trigger / Access |
+| Feature | Access |
 |---|---|
-| **Nightly consolidation** | Runs at 03:00 local (or `ultron.consolidation.run_now()`) |
+| **Nightly consolidation** | Runs 03:00 local, or `ultron.consolidation.run_now()` |
 | **Skill discovery** | `ultron.skills.discover_patterns(min_occurrences=3)` |
 | **Skill synthesis** | `ultron.skills.synthesize_skill(name, description, trigger)` |
-| **Hierarchical planning** | Auto-used for complex multi-step goals; `ultron.planning.plan(goal, horizon)` |
+| **Skill install/list** | `ultron.skills.install_skill(path)`, `ultron.skills.list_skills()` |
+| **Hierarchical planning** | Auto-used for complex goals; `ultron.planning.plan(goal, horizon)` |
 | **World model sync** | `ultron.world_model.perceive_all()` captures screen+audio+system |
+| **Grounding** | `ultron.world_model.resolve_reference("click that", perception)` |
 | **Architecture search** | `ultron.self_improvement.run_generation(population=8)` |
+| **Prompt evolution** | `ultron.self_improvement.evolve_prompts(generations=5)` |
 
-All modules integrate with the Ultron brain — preferences inject into prompts, planner decomposes complex requests, verifier checks tool outcomes, contingencies provide fallbacks, and grounding resolves "click that" references.
-
----
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| Orb doesn't react to "Ultron" | A HUD tab is listening (see the note above), or the wrong mic is picked. Check `~/.openjarvis/desktop.log` for `Listening on …` and `Wake check:` lines. |
-| "Network error" opening the HUD | Vite listens on `localhost` (IPv6 on some PCs). Use `http://localhost:5173`, not `127.0.0.1`. |
-| Empty replies from Nemotron | Leave `OMNIROUTE_REASONING` unset (default `none`). Reasoning mode spends the whole reply on hidden thinking. |
-| Provider keys "expired" after restart | Set a fixed `STORAGE_ENCRYPTION_KEY` in `~/.omniroute/.env` and re-enter the keys once. |
-| Slow first local reply | Normal: the model loads into memory once (10–20 s), then stays warm. |
-| `ultron gui` won't start after an update | Close any open `ultron chat` window (it locks `ultron.exe`) and run `uv sync` again. |
-
-Logs: `~/.openjarvis/desktop.log` (orb) and `~/.openjarvis/server.log` (server).
-
----
-
-## Privacy and security
-
-- **Local by default.** Telemetry, leaderboard uploads and update pings from upstream are disabled. The only data that leaves your PC is the chat you send to the cloud model, and you can go fully local.
-- **Secrets are redacted** (API keys, OTPs, card numbers) from tool results before anything reaches a cloud model.
-- **Your name stays local.** The creator name is inserted on your PC after the reply comes back.
-- **Side effects need your "yes".** Sending email, power actions, moving files and similar are held until you confirm.
-- **Localhost only,** with Origin + Host checks on every Ultron route (CSRF and DNS-rebinding protection).
-- **Screen reading uses a local vision model;** screenshots never leave the machine.
-- **Advanced AI data (memories, preferences, skills, world model) stays in `~/.openjarvis/`** — SQLite + FAISS, never uploaded.
-
-Full write-up: [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md). Found a vulnerability? Please open a private security advisory on GitHub instead of a public issue.
-
----
-
-## The framework underneath
-
-Everything from OpenJarvis is still available through the `ultron` CLI:
-
-```bash
-uv run ultron                     # chat in the terminal
-uv run ultron init --preset deep-research --force
-uv run ultron ask "Summarize this repo"
-uv run ultron doctor              # check your setup
-```
-
-Presets (`morning-digest-*`, `deep-research`, `code-assistant`, `scheduled-monitor`, `chat-simple`), skills, memory, agents and evals are documented in [`docs/`](docs/).
-
-**Advanced AI modules** are also importable:
-
+**Python imports:**
 ```python
 from ultron.memory import VectorStore, KnowledgeGraph, ConsolidationEngine, PreferenceLearner
 from ultron.planning import HierarchicalPlanner, ContingencyEngine, Verifier
@@ -347,50 +286,92 @@ from ultron.self_improvement import ArchitectureSearch, PromptEvolution
 
 ---
 
-## Contributing
+## 🔧 Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| Orb ignores "Ultron" | HUD tab is listening (see note above), or wrong mic. Check `~/.openjarvis/desktop.log` for `Listening on …` / `Wake check:` |
+| "Network error" opening HUD | Use `http://localhost:5173` (Vite binds IPv6), not `127.0.0.1` |
+| Empty Nemotron replies | Leave `OMNIROUTE_REASONING` unset (default `none`) — reasoning mode hides thinking |
+| Keys "expired" after restart | Set fixed `STORAGE_ENCRYPTION_KEY` in `~/.omniroute/.env`, re-enter keys once |
+| Slow first local reply | Normal: model loads once (10–20 s), then stays warm |
+| `ultron gui` won't start after update | Close any `ultron chat` window (locks `ultron.exe`), run `uv sync` again |
+
+**Logs:** `~/.openjarvis/desktop.log` (orb), `~/.openjarvis/server.log` (server)
+
+---
+
+## 🔒 Privacy & Security
+
+- **Local by default** — telemetry, leaderboards, update pings disabled. Only your chat text leaves (if cloud configured); fully local is one flag away.
+- **Secrets redacted** — API keys, OTPs, card numbers stripped from tool results before any cloud call.
+- **Your name stays local** — creator name inserted on your PC after reply returns.
+- **Side effects need your "yes"** — email send, power actions, file moves, etc. held until you confirm.
+- **Localhost only** — Origin + Host checks on every route (CSRF + DNS-rebinding protection).
+- **Screen reading = local vision model** — screenshots never leave machine.
+- **Advanced AI data** (memories, preferences, skills, world model) stays in `~/.openjarvis/` — SQLite + FAISS, never uploaded.
+
+Full write-up: [SECURITY-ASSESSMENT.md](SECURITY-ASSESSMENT.md). Found a vuln? Open a **private security advisory** on GitHub, not a public issue.
+
+---
+
+## ⚙️ The Framework Underneath (OpenJarvis CLI)
+
+```bash
+uv run ultron                     # chat in terminal
+uv run ultron init --preset deep-research --force
+uv run ultron ask "Summarize this repo"
+uv run ultron doctor              # check your setup
+```
+
+Presets (`morning-digest-*`, `deep-research`, `code-assistant`, `scheduled-monitor`, `chat-simple`), skills, memory, agents, evals — documented in [`docs/`](docs/).
+
+---
+
+## 🤝 Contributing
 
 ```bash
 uv sync --extra dev
 uv run pytest tests/ -q
 ```
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Good first contributions: new wake-word variants, more instant commands, macOS/Linux support for the desktop orb, translations, new voices, Advanced AI module tests.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues: wake-word variants, instant commands, macOS/Linux orb, translations, voices, Advanced AI tests.
 
 ---
 
-## Roadmap
+## 🗺️ Roadmap
 
 - [ ] One-click Windows installer
 - [ ] macOS + Linux desktop orb
-- [ ] Custom wake words from the settings drawer
-- [ ] Ultron logo and artwork (the image assets still carry upstream branding)
-- [ ] More free providers in the default OmniRoute combo
-- [ ] **Advanced AI Phase 1:** Hierarchical planner integration with brain's tool loop
+- [ ] Custom wake words from settings drawer
+- [ ] ULTRON logo/artwork (assets still carry upstream branding)
+- [ ] More free providers in default OmniRoute combo
+- [ ] **Advanced AI Phase 1:** Hierarchical planner ↔ brain tool loop integration
 - [ ] **Advanced AI Phase 2:** Skill discovery → synthesis → registry pipeline automation
-- [ ] **Advanced AI Phase 3:** World model integration with desktop_control and browser_control
+- [ ] **Advanced AI Phase 3:** World model ↔ desktop_control / browser_control integration
 - [ ] **Advanced AI Phase 4:** Self-improvement loop: architecture search → self-dev → regression validation
-- [ ] **Advanced AI Phase 5:** Preference learner integration with proactive agent approval decisions
-- [ ] **Advanced AI Phase 6:** Cross-modal grounding integration with voice channel and desktop control
+- [ ] **Advanced AI Phase 5:** Preference learner ↔ proactive agent approval decisions
+- [ ] **Advanced AI Phase 6:** Cross-modal grounding ↔ voice channel + desktop control
 
 ---
 
-## FAQ
+## ❓ FAQ
 
-**Is it really free?** Yes. NVIDIA and OpenRouter both offer free, rate-limited tiers, and Ollama is free and fully local. You never need a credit card to run Ultron.
+**Is it really free?** Yes. NVIDIA + OpenRouter free tiers, Ollama free/local. No credit card ever needed.
 
-**Does it need a GPU?** No. Speech-to-text runs on the CPU. A 4 GB GPU makes the local fallback model faster; without one, Ollama runs on the CPU.
+**Needs GPU?** No. STT runs on CPU. 4 GB GPU speeds local model; without it, Ollama runs on CPU.
 
-**Is my voice sent to the cloud?** No. The wake word and speech-to-text run locally. Only the text of your question goes to the cloud model, and only if you configured one.
+**Is my voice sent to cloud?** No. Wake word + STT run locally. Only transcribed text goes to cloud (if configured).
 
-**Why "Ultron"?** A villain-red take on the personal assistant. The `openjarvis` import name is kept so upstream updates still merge cleanly.
+**Why "ULTRON"?** Villain-red take on the personal assistant. `openjarvis` import name kept for clean upstream merges.
 
-**What's different from the original OpenUltron?** See the [Advanced AI](#advanced-ai-phase-0) section — continuous learning, hierarchical planning, autonomous skills, multi-modal world model, and self-improvement loops are all new in this fork.
+**What's different from original OpenUltron?** See [Advanced AI](#advanced-ai--what-makes-this-ultron-unique) — continuous learning, hierarchical planning, autonomous skills, multi-modal world model, self-improvement loops are all new in this fork.
 
 ---
 
 <div align="center">
 
-**If Ultron is useful to you, a ⭐ helps other people find it.**
+**If ULTRON is useful to you, a ⭐ helps others find it.**
 
 [![Star History](https://api.star-history.com/svg?repos=harishmallipeddi06/Ultron&type=Date)](https://star-history.com/#harishmallipeddi06/Ultron&Date)
 
@@ -398,9 +379,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Good first contributions: new wake-word 
 
 ---
 
-## Support Ultron
+## ☕ Support ULTRON
 
-Ultron is free and always will be. If it saves you time, a ⭐ on GitHub helps others find it, and a cup of coffee (or chai, tea, café…) keeps its one human building it.
+ULTRON is free and always will be. A ⭐ on GitHub helps others find it; a coffee (or chai, tea, café…) keeps its one human building it.
 
 <div align="center">
 
@@ -411,39 +392,39 @@ Ultron is free and always will be. If it saves you time, a ⭐ on GitHub helps o
 
 </div>
 
-> **Send only USDT or ETH on the Ethereum network (ERC-20) to the crypto address.** Tokens sent on another network (Tron/TRC-20, BNB Chain/BEP-20, and so on) can't be recovered.
+> **Send only USDT or ETH on Ethereum (ERC-20) to the crypto address.** Tokens sent on other networks (Tron/TRC-20, BNB/BEP-20, etc.) cannot be recovered.
 
-### Early access for supporters
+### Early Access for Supporters
 
-Every new feature reaches supporters first, then turns free for everyone about six weeks later, by itself. Nothing that works today will ever be locked.
+New features reach supporters first, then free for everyone ~6 weeks later. Nothing working today will ever be locked.
 
-1. Support Ultron any way above (or with GitHub Sponsors, coming soon).
-2. Email **ultron.supporters@gmail.com** with the name you'd like on your key and how you supported (the UPI note or the transaction ID).
-3. Paste the key you get back into **Settings → Supporter**.
+1. Support ULTRON any way above (GitHub Sponsors coming soon)
+2. Email **ultron.supporters@gmail.com** with your desired key name + how you supported (UPI note / tx ID)
+3. Paste key into **Settings → Supporter**
 
-A one-time chai of $9 / ₹499 or more gets a lifetime key. The key is checked offline: no account, no tracking.
+One-time $9 / ₹499+ = lifetime key. Checked offline: no account, no tracking.
 
-### Hall of fame
+### Hall of Fame
 
-The people who keep Ultron going. Supported it? Put your name (or handle) in the UPI note, or say hi in [Discussions](https://github.com/harishmallipeddi06/Ultron/discussions), and you'll be listed here. Nothing is listed without your OK.
+The people who keep ULTRON going. Supported it? Put your name/handle in the UPI note, or say hi in [Discussions](https://github.com/harishmallipeddi06/Ultron/discussions) — you'll be listed here (with your OK).
 
 - *Your name could be first.* ✨
 
 ---
 
-## Credits: OpenJarvis
+## 🙏 Credits: OpenJarvis
 
-Open Ultron would not exist without **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)**, created and owned by the **[open-jarvis](https://github.com/open-jarvis)** organization and developed at Stanford's **[Hazy Research](https://hazyresearch.stanford.edu/)** and **[Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([Stanford SAIL](https://ai.stanford.edu/)), as part of the [Intelligence Per Watt](https://www.intelligence-per-watt.ai/) research initiative.
+ULTRON would not exist without **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)**, created by the **[open-jarvis](https://github.com/open-jarvis)** organization at Stanford's **[Hazy Research](https://hazyresearch.stanford.edu/)** and **[Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([Stanford SAIL](https://ai.stanford.edu/)), part of the [Intelligence Per Watt](https://www.intelligence-per-watt.ai/) initiative.
 
-**OpenJarvis authors:** Jon Saad-Falcon, Avanika Narayan, Robby Manihani, Tanvir Bhathal, Herumb Shandilya, Hakki Orhun Akengin, Gabriel Bo, Andrew Park, Matthew Hart, Caia Costello, Chuan Li, Christopher Ré and Azalia Mirhoseini.
+**OpenJarvis authors:** Jon Saad-Falcon, Avanika Narayan, Robby Manihani, Tanvir Bhathal, Herumb Shandilya, Hakki Orhun Akengin, Gabriel Bo, Andrew Park, Matthew Hart, Caia Costello, Chuan Li, Christopher Ré, Azalia Mirhoseini.
 
-**What comes from OpenJarvis:** the framework itself: the engine layer (Ollama, vLLM, cloud engines), agents, tools and registries, memory and storage backends, skills, connectors, channels, presets, the eval suite, the learning loop, the Rust security crates, the CLI and the base web/desktop UI.
+**From OpenJarvis:** framework (engines: Ollama, vLLM, cloud), agents, tools/registries, memory/storage, skills, connectors, channels, presets, eval suite, learning loop, Rust security crates, CLI, base web/desktop UI.
 
-**What Open Ultron adds:** the voice assistant layer: desktop orb and tray app, offline "Ultron" wake word, the holographic HUD, the OmniRoute free-model engine with local fallback, the assistant brain and its tools (PC, browser, desktop control, reminders, calendar, Gmail, screen reading), the Ultron voice, Telegram voice notes, secret redaction for assistant tool output, and telemetry removal.
+**ULTRON adds:** voice layer (desktop orb/tray, offline "Ultron" wake word, holographic HUD), OmniRoute free-model engine with local fallback, assistant brain & tools (PC, browser, desktop control, reminders, calendar, Gmail, screen reading), ULTRON voice, Telegram voice notes, secret redaction, telemetry removal.
 
-**What this fork adds (Advanced AI Phase 0):** continuous memory consolidation with inverse RL preference learning, 4-horizon hierarchical planner with verification & contingencies, autonomous skill discovery → synthesis → versioned registry, multi-modal perception (screen+audio+system) with predictive world model & cross-modal grounding, evolutionary architecture search & prompt evolution for self-improvement.
+**This fork adds (Advanced AI Phase 0):** continuous memory consolidation with inverse RL preference learning, 4-horizon hierarchical planner with verification & contingencies, autonomous skill discovery → synthesis → versioned registry, multi-modal perception (screen+audio+system) with predictive world model & cross-modal grounding, evolutionary architecture search & prompt evolution for self-improvement.
 
-Open Ultron is a derivative work used under the [Apache License 2.0](LICENSE); the original copyright notice is kept and attribution is in [NOTICE](NOTICE). Project site: [openjarvis.stanford.edu](https://openjarvis.stanford.edu/). If you use the framework in research, please cite the original paper:
+ULTRON is a derivative work under [Apache License 2.0](LICENSE); original copyright kept, attribution in [NOTICE](NOTICE). Project site: [openjarvis.stanford.edu](https://openjarvis.stanford.edu/). For research, cite the original paper:
 
 ```bibtex
 @misc{saadfalcon2026openjarvispersonalaipersonal,
@@ -457,9 +438,9 @@ Open Ultron is a derivative work used under the [Apache License 2.0](LICENSE); t
 }
 ```
 
-Voice ID uses the [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 speaker model trained on VoxCeleb ([model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM), CC BY 4.0), run locally with onnxruntime.
+Voice ID uses [WeSpeaker](https://github.com/wenet-e2e/wespeaker) ResNet34 speaker model (VoxCeleb, [model](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34-LM), CC BY 4.0), local via onnxruntime.
 
-Ultron is an independent project and is not affiliated with or endorsed by the OpenJarvis authors, NVIDIA, OpenRouter or OmniRoute.
+ULTRON is independent — not affiliated with or endorsed by OpenJarvis authors, NVIDIA, OpenRouter, or OmniRoute.
 
 ## License
 
