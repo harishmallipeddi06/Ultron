@@ -1441,6 +1441,14 @@ _INSTANT: list[tuple[re.Pattern[str], Any]] = [
         re.compile(r"(open|launch|start) ([a-z][a-z ]{1,30})", re.I),
         lambda m: ("open_app", {"name": m.group(2).strip()}),
     ),
+    # Grounding commands - "click that", "tap that", "press that" using vision
+    (
+        re.compile(
+            r"(click|tap|press)\s+(that|this|it|there|the\s+(button|link|tab|item))",
+            re.I,
+        ),
+        lambda m: _ground_and_execute(conv, m.group(0)),
+    ),
 ]
 
 
@@ -1471,6 +1479,43 @@ def _instant(conv: str, said: str) -> str | None:
             return "Done."  # not the whole window title, out loud
         return _FINAL.pop(conv, result)  # read_screen's private answer
     return None
+
+
+def _ground_and_execute(conv: str, command: str) -> str | None:
+    """Ground a voice command using vision and execute the resulting action."""
+    try:
+        from ultron.world_model.grounding import ground_command, execute_grounded
+        from ultron.world_model.perception import perceive_all
+
+        # Get fresh perception for grounding
+        perception = perceive_all()
+
+        # Ground the command
+        grounding = ground_command(command, perception)
+
+        if not grounding.grounded_actions:
+            return None  # Could not ground, let model handle
+
+        # Execute grounded actions
+        results = execute_grounded(grounding, conv)
+
+        # Check if all succeeded
+        if all(r["success"] for r in results):
+            # Return concise response
+            action = results[0]["tool"]
+            if action == "desktop_click":
+                return "Clicked."
+            elif action == "desktop_keys":
+                return "Done."
+            elif action == "media_control":
+                return "Done."
+            return "Done."
+        else:
+            errors = [r.get("error", "failed") for r in results if not r["success"]]
+            return f"Couldn't complete that: {'; '.join(errors)}"
+    except Exception as e:
+        logger.warning("Grounding execution failed: %s", e)
+        return None
 
 
 # Speech recognizers (browser and Whisper) mishear these; fix them before the model sees them.

@@ -29,6 +29,10 @@ PERCEPTION_CACHE = CONFIG_DIR / "perception_cache.db"
 
 _lock = threading.Lock()
 
+# Simple in-memory cache for recent perception (5s TTL for grounding follow-ups)
+_perception_cache: dict[str, tuple[float, PerceptionResult]] = {}
+_CACHE_TTL = 5.0  # seconds
+
 
 @dataclass
 class PerceptionFrame:
@@ -268,15 +272,45 @@ def fuse_perception(
     )
 
 
-def perceive_all(question: str = "What is on screen?") -> PerceptionResult:
+def perceive_all(question: str = "What is on screen?", use_cache: bool = True) -> PerceptionResult:
     """Capture all modalities and fuse."""
+    # Check cache first (5s TTL for grounding follow-ups)
+    if use_cache:
+        cached = _get_cached_perception()
+        if cached is not None:
+            return cached
+
     # Capture in parallel-ish (sequential for simplicity)
     screen = capture_screen(question)
     audio = transcribe_audio(duration=3.0)
     system = get_system_state()
     apps = get_active_app()
 
-    return fuse_perception(screen, audio, system, apps)
+    result = fuse_perception(screen, audio, system, apps)
+
+    # Cache the result
+    _cache_perception(result)
+
+    return result
+
+
+def _cache_perception(result: PerceptionResult) -> None:
+    """Cache perception result with timestamp."""
+    global _perception_cache
+    _perception_cache["latest"] = (time.time(), result)
+
+
+def _get_cached_perception() -> PerceptionResult | None:
+    """Get cached perception if within TTL."""
+    global _perception_cache
+    entry = _perception_cache.get("latest")
+    if entry is None:
+        return None
+    ts, result = entry
+    if time.time() - ts > _CACHE_TTL:
+        _perception_cache.clear()
+        return None
+    return result
 
 
 def cache_frame(frame: PerceptionResult) -> None:

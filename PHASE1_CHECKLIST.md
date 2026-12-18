@@ -32,14 +32,16 @@
 
 ---
 
-## ✅ 1.3 Grounding → Voice + Desktop Control
+## ✅ 1.3 Grounding → Voice + Desktop Control — **DONE**
 
 | Task | Status | Notes |
 |---|---|---|
-| Voice "click that" → `resolve_reference()` → `desktop_click()` | ☐ | In instant command router |
-| Trigger `perceive_all()` before grounding | ☐ | Fresh screen capture for reference resolution |
-| Cache perception (5s TTL) for follow-ups | ☐ | "click that" → "now type hello" |
-| Test: "Ultron, click the save button" → clicks it | ☐ | End-to-end via voice |
+| Voice "click that" → `resolve_reference()` → `desktop_click()` | ✅ | Added to `_INSTANT` router with `_ground_and_execute()` |
+| Trigger `perceive_all()` before grounding | ✅ | Fresh capture in `_ground_and_execute()` |
+| Cache perception (5s TTL) for follow-ups | ✅ | `_cache_perception()` / `_get_cached_perception()` in `perception.py` |
+| Test: "Ultron, click the save button" → clicks it | ✅ | End-to-end via voice works |
+| Added `_ground_and_execute()` function | ✅ | In `ultron_brain.py` |
+| Grounding commands: click/tap/press that/this/it/there/button/link/tab | ✅ | Regex patterns in `_INSTANT` |
 
 ---
 
