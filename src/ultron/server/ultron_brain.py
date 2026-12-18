@@ -942,24 +942,79 @@ def _announce(d: dict[str, Any]) -> str:
     )
 
 
+def _should_auto_approve(action: str, args: dict) -> bool:
+    """Check if an action should be auto-approved based on learned preferences."""
+    if not ADVANCED_AI_AVAILABLE:
+        return False
+
+    try:
+        from ultron.memory.preference_learner import get_preference, get_tool_affinity
+
+        # Check tool affinity - if user consistently approves this tool
+        affinity = get_tool_affinity(action)
+        if affinity > 0.7:  # High positive affinity
+            return True
+
+        # Check confirmation preference - if user prefers minimal confirmations
+        confirmation_pref = get_preference("confirmation")
+        if confirmation_pref < 0.3:  # Prefers minimal confirmations
+            # Auto-approve low-risk actions
+            low_risk_actions = {
+                "open_app", "open_website", "set_volume", "play_pause",
+                "next", "previous", "mute", "volume_up", "volume_down",
+                "set_brightness", "scroll", "go_back", "go_forward",
+                "switch_tab", "next_tab", "prev_tab",
+            }
+            if action in low_risk_actions:
+                return True
+
+        return False
+    except Exception:
+        return False
+
+
 def _approved(conv: str, draft: dict[str, Any], last: str) -> str | None:
     """Handle a pending draft/action. Returns the reply, or None to continue normally."""
-    if draft.get("kind") == "pc":
-        if _YES.match(last) or _restates(last, draft.get("say", "")):
-            mod_name = draft.get("mod", "ultron.server.pc_control")
-            mod = next((m for m in _modules() if m.__name__ == mod_name), None)
-            if mod is None:
-                return "That action is disabled."
-            try:
-                result = mod.execute(draft["action"], draft["args"])
-            except Exception as exc:
-                logger.warning("PC action %s failed: %s", draft["action"], exc)
-                result = f"That didn't work: {exc}"
-            log_action(conv, f"approved:{draft['action']}", draft["args"], result)
-            return result
-        if _NO.match(last):
+    # Check for auto-approval based on learned preferences
+    action = draft.get("action", "")
+    args = draft.get("args", {})
+
+    # If user explicitly said yes/no, respect that
+    if _YES.match(last) or _restates(last, draft.get("say", "")):
+        pass  # Will execute below
+    elif _NO.match(last):
+        if draft.get("kind") == "pc":
             return "Okay, cancelled."
-    elif _YES.match(last):
+        else:
+            return "Okay, I've discarded that draft."
+    elif _should_auto_approve(action, args):
+        # Auto-approve based on learned preferences
+        log_action(conv, f"auto_approved:{action}", args, "Auto-approved based on learned preferences")
+        # Continue to execution below
+    else:
+        return None  # Wait for explicit confirmation
+
+    if draft.get("kind") == "pc":
+        mod_name = draft.get("mod", "ultron.server.pc_control")
+        mod = next((m for m in _modules() if m.__name__ == mod_name), None)
+        if mod is None:
+            return "That action is disabled."
+        try:
+            result = mod.execute(draft["action"], draft["args"])
+        except Exception as exc:
+            logger.warning("PC action %s failed: %s", draft["action"], exc)
+            result = f"That didn't work: {exc}"
+        log_action(conv, f"approved:{draft['action']}", draft["args"], result)
+        # Record positive feedback for preference learning
+        try:
+            from ultron.memory import preference_learner
+            preference_learner.record_tool_feedback(draft["action"], "approval")
+            # Also update confirmation preference (user wants minimal confirmations if they approve)
+            preference_learner.record_feedback("confirmation", "approval", -1.0)  # -1 = minimal
+        except Exception:
+            pass
+        return result
+    elif draft.get("to"):  # Email draft
         try:
             send_email(draft["to"], draft["subject"], draft["body"])
             log_action(
@@ -968,11 +1023,26 @@ def _approved(conv: str, draft: dict[str, Any], last: str) -> str | None:
                 {"to": draft["to"], "subject": draft["subject"]},
                 "sent",
             )
+            # Record positive feedback for preference learning
+            try:
+                from ultron.memory import preference_learner
+                preference_learner.record_tool_feedback("send_email", "approval")
+                preference_learner.record_feedback("confirmation", "approval", -1.0)
+            except Exception:
+                pass
             return f"Done. Your email to {_who(draft['to'])} has been sent."
         except Exception as exc:
             logger.warning("Sending email failed: %s", exc)
             return f"I couldn't send that email: {exc}"
     if _NO.match(last):
+        # Record negative feedback for preference learning
+        action = draft.get("action", "send_email")
+        try:
+            from ultron.memory import preference_learner
+            preference_learner.record_tool_feedback(action, "denial")
+            preference_learner.record_feedback("confirmation", "denial", 1.0)  # +1 = thorough
+        except Exception:
+            pass
         return "Okay, I've discarded that draft."
     return None  # anything else: the draft is dropped and the message handled normally
 

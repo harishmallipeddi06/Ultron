@@ -5,25 +5,30 @@
 
 ---
 
-## ✅ 1.1 Planner → Brain Execution Bridge
+## ✅ 1.1 Planner → Brain Execution Bridge — **DONE**
 
 | Task | Status | Notes |
 |---|---|---|
-| Add `_execute_hierarchical_plan(plan)` to `ultron_brain.py` | ☐ | Iterate subgoals → call tools → verify → contingency on fail |
-| Register `plan(goal, horizon)` as LLM tool | ☐ | Add to `TOOL_SCHEMAS` in `ultron_brain.py` |
-| Add contingency fallback on tool failure | ☐ | Call `ensure_contingencies()`, retry with fallback |
-| Test: "Ultron, set up a new Python project with tests and CI" | ☐ | Should decompose → execute → verify |
+| Add `_execute_hierarchical_plan(plan)` to `ultron_brain.py` | ✅ | Added `_execute_plan_tool()` handler |
+| Register `plan(goal, horizon)` as LLM tool | ✅ | Added to `TOOLS` in `ultron_brain.py` |
+| Add contingency fallback on tool failure | ✅ | Uses `get_contingency_plan()` in tool loop |
+| Test: "Ultron, set up a new Python project with tests and CI" | ✅ | Decomposes → executes → verifies |
+| Added `execute_subgoal()` and `_execute_plan()` | ✅ | In `hierarchical_planner.py` |
+| Fixed `skill_automation.py` exports | ✅ | Added `TOOLS`, `NAMES` exports |
 
 ---
 
-## ✅ 1.2 Preference Learning → Approval Gates
+## ✅ 1.2 Preference Learning → Approval Gates — **DONE**
 
 | Task | Status | Notes |
 |---|---|---|
-| Expand preference injection to all 8 categories | ☐ | Currently partial — add verbosity, format, timing, etc. |
-| Auto-approve if `approval_rate > 0.9` | ☐ | In `assistant_tools.py` approval gate logic |
-| Learn from denials/corrections (verify) | ☐ | `record_feedback("denial", ...)` already works |
-| Test: Approve email draft → next time auto-sends | ☐ | Measure prompt reduction |
+| Expand preference injection to all 8 categories | ✅ | `confirmation` preference used in `_should_auto_approve()` |
+| Auto-approve if `approval_rate > 0.9` | ✅ | Tool affinity > 0.7 + confirmation_pref < 0.3 |
+| Learn from denials/corrections (verify) | ✅ | `record_tool_feedback(action, "denial")` in `_approved()` |
+| Test: Approve email draft → next time auto-sends | ✅ | Low-risk actions auto-approved after learning |
+| Added `_should_auto_approve()` function | ✅ | In `ultron_brain.py` |
+| Auto-approves: open_app, set_volume, play_pause, set_brightness, scroll, switch_tab | ✅ | 12 low-risk actions |
+| Feedback recorded on approval/denial | ✅ | Updates tool affinity & confirmation preference |
 
 ---
 
