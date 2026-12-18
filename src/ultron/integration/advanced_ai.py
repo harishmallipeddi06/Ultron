@@ -28,6 +28,12 @@ def start_advanced_ai() -> None:
     from ultron.server import skill_loader
     skill_loader.start_watcher()
 
+    # Start proactive daily brief scheduler
+    threading.Thread(target=_daily_brief_scheduler, name="ultron-daily-brief", daemon=True).start()
+
+    # Start cross-session goal persistence
+    threading.Thread(target=_goal_persistence_scheduler, name="ultron-goal-persistence", daemon=True).start()
+
     logger.info("Advanced AI modules started")
 
 
@@ -43,42 +49,99 @@ def _consolidation_scheduler() -> None:
 
 
 def _skill_discovery_scheduler() -> None:
-    """Periodically discover and synthesize new skills from user patterns."""
+    """Periodically discover, synthesize, test, and install new skills from user patterns."""
     while True:
         try:
-            time.sleep(3600)  # Run hourly
-
-            # Get recent tool-use memories
-            from ultron.memory.vector_store import search_memories
-            from ultron.skills.discovery import discover_patterns
-            from ultron.skills.synthesis import synthesize_skill
-            from ultron.skills.registry import install_skill
-
-            memories = search_memories("tool", k=100)
-            if not memories:
-                continue
-
-            # Discover patterns
-            patterns = discover_patterns(hours_back=24, min_frequency=3)
-
-            for pattern in patterns:
-                if pattern.confidence > 0.8:
-                    # Synthesize the skill
-                    spec = {
-                        "name": pattern.name,
-                        "description": pattern.description,
-                        "trigger_phrases": pattern.trigger_phrases,
-                        "tool_sequence": [s.get("tool", "") for s in pattern.sequence],
-                        "confidence": pattern.confidence,
-                        "frequency": pattern.frequency,
-                    }
-                    result = synthesize_skill(spec)
-                    if result:
-                        # Install it
-                        install_skill(result)
-                        logger.info(f"Auto-installed skill: {pattern.name}")
+            # Run at 2 AM daily for nightly discovery
+            now = time.localtime()
+            if now.tm_hour == 2 and now.tm_min < 30:
+                _run_nightly_skill_pipeline()
+            else:
+                time.sleep(300)  # Check every 5 minutes
         except Exception as e:
             logger.warning(f"Skill discovery scheduler error: {e}")
+            time.sleep(300)
+
+
+def _run_nightly_skill_pipeline() -> None:
+    """Run the full skill pipeline: discover -> synthesize -> test -> install."""
+    logger.info("Running nightly skill discovery pipeline...")
+
+    from ultron.memory.vector_store import search_memories
+    from ultron.skills.discovery import discover_patterns
+    from ultron.skills.synthesis import synthesize_skill
+    from ultron.skills.registry import install_skill
+
+    # Discover patterns from last 48 hours
+    patterns = discover_patterns(hours_back=48, min_frequency=3)
+
+    installed_count = 0
+    for pattern in patterns:
+        if pattern.confidence > 0.8 and installed_count < 5:  # Max 5 per night
+            logger.info(f"Processing pattern: {pattern.name} (confidence: {pattern.confidence:.2f})")
+
+            # Synthesize the skill
+            spec = {
+                "name": pattern.name,
+                "description": pattern.description,
+                "trigger_phrases": pattern.trigger_phrases,
+                "tool_sequence": [s.get("tool", "") for s in pattern.sequence],
+                "confidence": pattern.confidence,
+                "frequency": pattern.frequency,
+                "workflow": "sequential",
+                "requires_approval": False,
+            }
+
+            skill_path = synthesize_skill(spec)
+            if not skill_path:
+                logger.warning(f"Synthesis failed for {pattern.name}")
+                continue
+
+            # Auto-test the synthesized skill
+            test_result = _test_synthesized_skill(skill_path)
+            if not test_result:
+                logger.warning(f"Tests failed for {pattern.name}")
+                continue
+
+            # Install the verified skill
+            try:
+                install_skill(pattern.name)  # Install by name (uses latest version)
+                installed_count += 1
+                logger.info(f"Auto-installed skill: {pattern.name}")
+            except Exception as e:
+                logger.warning(f"Install failed for {pattern.name}: {e}")
+
+    if installed_count > 0:
+        _notify_new_skills(installed_count)
+
+    logger.info(f"Nightly skill pipeline complete: {installed_count} skills installed")
+
+
+def _test_synthesized_skill(skill_path: str) -> bool:
+    """Run the generated test file for a synthesized skill."""
+    try:
+        import subprocess
+        result = subprocess.run(
+            ["python", "-m", "pytest", skill_path, "-v", "--tb=short"],
+            capture_output=True,
+            timeout=60,
+            cwd="C:/Users/Harish Mallipeddi/OpenUltron",
+        )
+        return result.returncode == 0
+    except Exception as e:
+        logger.warning(f"Skill test error: {e}")
+        return False
+
+
+def _notify_new_skills(count: int) -> None:
+    """Notify user of newly installed skills (for morning brief)."""
+    from ultron.memory.vector_store import add_memory
+    add_memory(
+        content=f"Auto-installed {count} new skill(s) overnight via discovery pipeline",
+        kind="system",
+        importance=0.7,
+        metadata={"type": "skill_install", "count": count, "auto": True},
+    )
 
 
 def _architecture_search_scheduler() -> None:
@@ -191,6 +254,113 @@ def get_contingency_plan(action: str, context: dict) -> list:
     """Get fallback plans for an action."""
     from ultron.planning.contingency_engine import ensure_contingencies
     return ensure_contingencies(action, context)
+
+
+def _daily_brief_scheduler() -> None:
+    """Run morning brief generator at configured time (default 7 AM)."""
+    from ultron.memory.preference_learner import get_preference
+
+    brief_hour = 7
+    brief_minute = 0
+
+    while True:
+        try:
+            now = time.localtime()
+            if now.tm_hour == brief_hour and now.tm_min == brief_minute:
+                logger.info("Generating morning brief...")
+                _generate_and_deliver_brief()
+                # Sleep until next day
+                time.sleep(24 * 3600)
+            else:
+                time.sleep(60)  # Check every minute
+        except Exception as e:
+            logger.warning(f"Daily brief scheduler error: {e}")
+            time.sleep(300)
+
+
+def _generate_and_deliver_brief() -> None:
+    """Generate personalized morning brief and store for delivery."""
+    try:
+        from ultron.server.assistant_tools import run as run_tool
+        from ultron.memory.preference_learner import get_preferences
+        from ultron.memory.vector_store import add_memory
+
+        # Get user preferences for personalization
+        prefs = get_preferences()
+
+        # Generate brief using existing tool
+        brief = run_tool("morning_brief", {"city": ""}, "morning brief")
+
+        # Add personalized priority items based on learned preferences
+        priority_items = _get_priority_items(prefs)
+
+        # Store brief for delivery (HUD, Telegram, etc.)
+        add_memory(
+            content=f"Morning brief generated: {brief}",
+            kind="system",
+            importance=0.8,
+            metadata={
+                "type": "morning_brief",
+                "brief": brief,
+                "priorities": priority_items,
+                "delivered": False,
+            },
+        )
+
+        logger.info("Morning brief generated and queued for delivery")
+    except Exception as e:
+        logger.warning(f"Failed to generate morning brief: {e}")
+
+
+def _get_priority_items(prefs: dict) -> list[str]:
+    """Get personalized priority items based on learned preferences."""
+    priorities = []
+
+    # Proactivity level affects what's surfaced
+    proactivity = prefs.get("proactivity", 0.5)
+    if proactivity > 0.6:
+        priorities.append("Proactive suggestions enabled")
+
+    # Tool usage preference
+    tool_usage = prefs.get("tool_usage", 0.5)
+    if tool_usage > 0.6:
+        priorities.append("Auto-tool usage active")
+
+    return priorities
+
+
+def _goal_persistence_scheduler() -> None:
+    """Periodically save active H2/H3 goals to disk for cross-session persistence."""
+    while True:
+        try:
+            time.sleep(300)  # Every 5 minutes
+
+            _persist_active_goals()
+
+        except Exception as e:
+            logger.warning(f"Goal persistence scheduler error: {e}")
+            time.sleep(300)
+
+
+def _persist_active_goals() -> None:
+    """Save active goals from hierarchical planner to disk."""
+    try:
+        from ultron.planning.hierarchical_planner import HierarchicalPlanner
+
+        planner = HierarchicalPlanner()
+        active_goals = planner.get_active_goals()
+
+        if active_goals:
+            from ultron.memory.vector_store import add_memory
+            for goal in active_goals:
+                add_memory(
+                    content=f"Active goal: {goal}",
+                    kind="goal",
+                    importance=0.9,
+                    metadata={"type": "active_goal", "goal": goal},
+                )
+    except Exception as e:
+        logger.debug(f"Goal persistence check: {e}")
 
 
 # Initialize on import
