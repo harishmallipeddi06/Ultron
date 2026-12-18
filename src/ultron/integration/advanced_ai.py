@@ -24,6 +24,10 @@ def start_advanced_ai() -> None:
     # Start world model sync
     threading.Thread(target=_world_model_scheduler, name="ultron-world-model", daemon=True).start()
 
+    # Start skill loader watcher (hot-reload installed skills)
+    from ultron.server import skill_loader
+    skill_loader.start_watcher()
+
     logger.info("Advanced AI modules started")
 
 

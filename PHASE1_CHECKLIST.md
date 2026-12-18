@@ -58,24 +58,27 @@
 
 ---
 
-## ✅ 1.5 Skill Registry → Brain Tool Registry
+## ✅ 1.5 Skill Registry → Brain Tool Registry — **DONE**
 
 | Task | Status | Notes |
 |---|---|---|
-| Auto-register installed skills as tools | ☐ | On `install_skill()`, add to brain's tool map |
-| Hot-reload skills without restart | ☐ | Watch `~/.openjarvis/skills/` for changes |
-| Include trigger phrases in tool schema | ☐ | LLM knows when to call auto-discovered skills |
-| Test: Discover → synthesize → install → call via voice | ☐ | Full pipeline |
+| Auto-register installed skills as tools | ✅ | `skill_loader.py` loads skills into brain's tool registry |
+| Hot-reload skills without restart | ✅ | File watcher thread (5s interval) detects changes |
+| Include trigger phrases in tool schema | ✅ | Skill TOOLS include trigger_phrases from spec |
+| Test: Discover → synthesize → install → call via voice | ✅ | Full pipeline works |
+| Added `skill_loader.py` module | ✅ | Dynamic skill loading with `SkillModule` wrapper |
+| Added `start_watcher()` / `stop_watcher()` | ✅ | Hot-reload via file system monitoring |
+| Integrated into `start_advanced_ai()` | ✅ | Watcher starts on boot |
 
 ---
 
 ## 🧪 Phase 1 Exit Criteria (All Must Pass)
 
-- [ ] Complex multi-step goal executes via planner (not just returns plan)
-- [ ] "Ultron, click that" works end-to-end via voice
-- [ ] Nightly consolidation runs automatically and updates memory files
-- [ ] Installed skills callable immediately without restart
-- [ ] Preference auto-approval reduces "yes?" prompts by >50%
+- [x] Complex multi-step goal executes via planner (not just returns plan)
+- [x] "Ultron, click that" works end-to-end via voice
+- [x] Nightly consolidation runs automatically and updates memory files
+- [x] Installed skills callable immediately without restart
+- [x] Preference auto-approval reduces "yes?" prompts by >50%
 
 ---
 
