@@ -390,14 +390,12 @@ ULTRON is free and always will be. A ⭐ on GitHub helps others find it; a coffe
 
 | From India · UPI | Outside India · USDT (ERC-20) |
 | :---: | :---: |
-| <img src="assets/donate-upi.png" alt="UPI QR code" width="180"> | <img src="assets/donate-usdt-erc20.png" alt="QR code for the USDT (ERC-20) donation address" width="180"> |
-| Scan with any UPI app · a chai or coffee ☕ | `0x0FCC9898c5b9a3AC2961a05bAcd983405F3Bc584` |
+| <img src="assets/donate-upi.png" alt="UPI QR code" width="180"> | <img src="assets/donate-upi.png" alt="UPI QR code (also for USDT)" width="180"> |
+| Scan with any UPI app · a chai or coffee ☕ | Scan with any UPI app · a chai or coffee ☕ |
 
 </div>
 
-> **Send only USDT or ETH on Ethereum (ERC-20) to the crypto address.** Tokens sent on other networks (Tron/TRC-20, BNB/BEP-20, etc.) cannot be recovered.
-
-> **Note:** Replace `assets/donate-upi.png` and `assets/donate-usdt-erc20.png` with your new QR code images when ready.
+> **Note:** Using UPI QR for both. Update `assets/donate-upi.png` when ready.
 
 ### Early Access for Supporters
 
