@@ -34,6 +34,9 @@ def start_advanced_ai() -> None:
     # Start cross-session goal persistence
     threading.Thread(target=_goal_persistence_scheduler, name="ultron-goal-persistence", daemon=True).start()
 
+    # Start interruption manager
+    threading.Thread(target=_interruption_scheduler, name="ultron-interruption", daemon=True).start()
+
     logger.info("Advanced AI modules started")
 
 
@@ -361,6 +364,100 @@ def _persist_active_goals() -> None:
                 )
     except Exception as e:
         logger.debug(f"Goal persistence check: {e}")
+
+
+def _interruption_scheduler() -> None:
+    """Periodically check for pending notifications and deliver if appropriate."""
+    while True:
+        try:
+            time.sleep(30)  # Check every 30 seconds
+            _deliver_pending_notifications()
+        except Exception as e:
+            logger.warning(f"Interruption scheduler error: {e}")
+            time.sleep(60)
+
+
+def _deliver_pending_notifications() -> None:
+    """Check for pending notifications and deliver based on context."""
+    try:
+        from ultron.memory.vector_store import search_memories
+        from ultron.world_model.perception import get_active_app, should_interrupt, get_escalation_reason
+
+        # Search for undelivered notifications
+        memories = search_memories("notification", k=50)
+
+        if not memories:
+            return
+
+        active_app = get_active_app()
+
+        for mem in memories:
+            meta = mem.get("metadata", {})
+            if meta.get("type") != "notification" or meta.get("delivered"):
+                continue
+
+            importance = mem.get("importance", 0.5)
+
+            # Check for escalation reasons
+            escalation = get_escalation_reason(importance, meta.get("context", {}))
+            if escalation:
+                logger.info(f"Delivering notification (escalation): {escalation}")
+                _deliver_notification(mem, escalation)
+                continue
+
+            # Normal interruption check
+            if should_interrupt(importance, active_app):
+                logger.info(f"Delivering notification (importance={importance:.2f})")
+                _deliver_notification(mem)
+            else:
+                logger.debug(f"Suppressing notification (focus mode, importance={importance:.2f})")
+    except Exception as e:
+        logger.debug(f"Notification delivery check: {e}")
+
+
+def _deliver_notification(mem: dict, escalation_reason: str | None = None) -> None:
+    """Deliver a notification to the user (HUD, TTS, etc.)."""
+    try:
+        from ultron.memory.vector_store import add_memory
+
+        # Mark as delivered
+        meta = mem.get("metadata", {})
+        meta["delivered"] = True
+        meta["delivered_ts"] = time.time()
+        if escalation_reason:
+            meta["escalation"] = escalation_reason
+
+        # Re-add with updated metadata
+        add_memory(
+            content=mem["content"],
+            kind="system",
+            importance=mem["importance"],
+            metadata=meta,
+        )
+
+        # Here you would actually deliver via HUD/TTS/Telegram
+        # For now, just log it
+        logger.info(f"Notification delivered: {mem['content'][:100]}")
+
+    except Exception as e:
+        logger.warning(f"Failed to deliver notification: {e}")
+
+
+def queue_notification(content: str, importance: float = 0.5, context: dict | None = None) -> None:
+    """Queue a notification for context-aware delivery."""
+    from ultron.memory.vector_store import add_memory
+
+    add_memory(
+        content=content,
+        kind="system",
+        importance=importance,
+        metadata={
+            "type": "notification",
+            "context": context or {},
+            "delivered": False,
+            "queued_ts": time.time(),
+        },
+    )
 
 
 # Initialize on import

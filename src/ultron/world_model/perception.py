@@ -200,6 +200,121 @@ def get_active_app() -> dict[str, Any]:
     return {"title": "", "process": "", "ts": time.time()}
 
 
+# Focus mode detection for context-aware interruption
+FOCUS_APPS = {
+    # IDEs and editors
+    "code.exe", "devenv.exe", "idea64.exe", "pycharm64.exe", "webstorm64.exe",
+    "rider64.exe", "clion64.exe", "goland64.exe", "datagrip64.exe",
+    "notepad++.exe", "sublime_text.exe", "atom.exe", "vim.exe", "nvim.exe",
+    "emacs.exe", "code-oss.exe", "cursor.exe", "windsurf.exe",
+    # Terminals
+    "windows terminal.exe", "terminal.exe", "cmd.exe", "powershell.exe",
+    "pwsh.exe", "mintty.exe", "conhost.exe", "wt.exe", "wezterm.exe",
+    "alacritty.exe", "kitty.exe", "tabby.exe", "hyper.exe",
+    # Browsers (when likely in dev tools)
+    "msedge.exe", "chrome.exe", "firefox.exe", "brave.exe",
+}
+
+FOCUS_TITLE_KEYWORDS = [
+    "visual studio", "vscode", "pycharm", "intellij", "webstorm", "rider",
+    "terminal", "command prompt", "powershell", "bash", "zsh", "fish",
+    "vim", "neovim", "emacs", "sublime", "atom", "notepad++",
+    "debug", "devtools", "developer tools", "inspect element",
+    "jupyter", "notebook", "ipython",
+]
+
+
+def is_focus_mode(active_app: dict[str, Any] | None = None) -> bool:
+    """Detect if user is in focus mode (coding, terminal work, etc.)."""
+    if active_app is None:
+        active_app = get_active_app()
+
+    proc_name = (active_app.get("process") or "").lower()
+    title = (active_app.get("title") or "").lower()
+
+    # Check process name
+    if proc_name in FOCUS_APPS:
+        return True
+
+    # Check window title for focus indicators
+    for keyword in FOCUS_TITLE_KEYWORDS:
+        if keyword in title:
+            return True
+
+    return False
+
+
+def get_interruption_threshold() -> float:
+    """Get interruption threshold from learned preferences.
+
+    Returns value 0-1 where:
+    - 0 = never interrupt
+    - 0.5 = interrupt for important items
+    - 1 = interrupt freely
+    """
+    try:
+        from ultron.memory.preference_learner import get_preference
+        # Use proactivity as proxy for interruption tolerance
+        # High proactivity = OK with more interruptions
+        proactivity = get_preference("proactivity")
+        return proactivity
+    except Exception:
+        return 0.5  # Default: interrupt for important
+
+
+def should_interrupt(importance: float, active_app: dict[str, Any] | None = None) -> bool:
+    """Decide if an interruption should be delivered based on context.
+
+    Args:
+        importance: Importance of the notification (0-1)
+        active_app: Current active app (optional, will detect if not provided)
+
+    Returns:
+        True if interruption should be delivered
+    """
+    # Always allow critical interruptions
+    if importance >= 0.9:
+        return True
+
+    # Check focus mode
+    if is_focus_mode(active_app):
+        threshold = get_interruption_threshold()
+        # In focus mode, require higher importance
+        adjusted_threshold = threshold + 0.3
+        return importance >= adjusted_threshold
+
+    # Not in focus mode - use normal threshold
+    threshold = get_interruption_threshold()
+    return importance >= threshold
+
+
+def get_escalation_reason(importance: float, context: dict | None = None) -> str | None:
+    """Check if there's an escalation reason that overrides focus mode.
+
+    Returns escalation reason if should interrupt despite focus mode, None otherwise.
+    """
+    if context is None:
+        return None
+
+    # Calendar conflict (meeting starting soon)
+    if context.get("calendar_conflict"):
+        return "Calendar conflict: meeting starting soon"
+
+    # System alert (low battery, disk full, etc.)
+    if context.get("system_alert"):
+        return f"System alert: {context.get('system_alert')}"
+
+    # High-priority email
+    if context.get("high_priority_email"):
+        return "High-priority email received"
+
+    # User explicitly asked for notification
+    if context.get("user_requested"):
+        return "User requested notification"
+
+    return None
+
+
 def get_running_apps() -> list[dict[str, Any]]:
     """Get list of running applications with window titles."""
     apps = []

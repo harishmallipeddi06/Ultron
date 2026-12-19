@@ -1321,7 +1321,7 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 "clone",
                 "--depth",
                 "1",
-                "https://github.com/codeWithNitish01/OpenUltron.git",
+                "https://github.com/harishmallipeddi06/Ultron.git",
                 &clone_target,
             ])
             .stdout(std::process::Stdio::null())
@@ -1338,8 +1338,8 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                     let stderr = String::from_utf8_lossy(&output.stderr);
                     let mut s = status.lock().await;
                     s.error = Some(format!(
-                        "Failed to download OpenUltron: {}. \
-                         Clone manually: git clone https://github.com/codeWithNitish01/OpenUltron.git {}",
+                        "Failed to download Ultron: {}. \
+                         Clone manually: git clone https://github.com/harishmallipeddi06/Ultron.git {}",
                         stderr.trim(),
                         clone_target,
                     ));
@@ -1348,8 +1348,8 @@ async fn boot_backend(backend: SharedBackend, status: SharedStatus) {
                 Err(e) => {
                     let mut s = status.lock().await;
                     s.error = Some(format!(
-                        "Failed to download OpenUltron: {}. \
-                         Clone manually: git clone https://github.com/codeWithNitish01/OpenUltron.git {}",
+                        "Failed to download Ultron: {}. \
+                         Clone manually: git clone https://github.com/harishmallipeddi06/Ultron.git {}",
                         e, clone_target,
                     ));
                     return;
