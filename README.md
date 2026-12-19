@@ -4,7 +4,7 @@
 
 # ULTRON
 
-### Your personal AI that **learns you**, **plans ahead**, **builds its own skills**, **sees your world**, and **improves itself** — all running locally on your PC, for $0.
+### The personal AI that **learns you**, **plans ahead**, **writes its own tools**, **sees your screen**, and **optimizes its own brain** — all running locally on your PC, for $0.
 
 Say **"Ultron"**. Get a spoken answer in under a second. Free cloud models when online, local LLM when offline. Your data never leaves your machine. **It knows your voice** — answers only you, ignores the TV, videos, guests, and its own speakers.
 
