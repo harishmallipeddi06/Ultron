@@ -13,7 +13,7 @@ Say **"Ultron"**. Get a spoken answer in under a second. Free cloud models when 
 [![Python](https://img.shields.io/badge/python-3.11%E2%80%933.13-blue)](pyproject.toml)
 [![Local-first](https://img.shields.io/badge/local--first-127.0.0.1%20only-red)](#privacy--security)
 [![Built on OpenJarvis](https://img.shields.io/badge/built%20on-OpenJarvis%20(Stanford)-8c1515)](https://github.com/open-jarvis/OpenJarvis)
-[![Advanced AI](https://img.shields.io/badge/Advanced%20AI-Phase%200%20Complete-ff6b35)](#advanced-ai--what-makes-this-ultron-unique)
+[![Advanced AI](https://img.shields.io/badge/Advanced%20AI-Phases%200%E2%80%933%20Complete-ff6b35)](#advanced-ai--what-makes-this-ultron-unique)
 
 [Quick start](#-quick-start) · [Free API keys](#-free-cloud-brain) · [Local LLM](#-local-llm-ollama) · [Advanced AI](#advanced-ai--what-makes-this-ultron-unique) · [Privacy](#privacy--security) · [Credits](#credits-openjarvis) · [Support](#support-ultron)
 
@@ -23,21 +23,22 @@ Say **"Ultron"**. Get a spoken answer in under a second. Free cloud models when 
 
 ---
 
-> **Standing on the shoulders of giants.** ULTRON is built on **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)**, the local-first personal AI framework by **Jon Saad-Falcon, Avanika Narayan and the team at Stanford's [Hazy Research](https://hazyresearch.stanford.edu/) and [Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([paper](https://arxiv.org/abs/2605.17172) · [project site](https://openjarvis.stanford.edu/)). All core agent, memory, skills and eval machinery is theirs. ULTRON adds the voice assistant layer + **Advanced AI (Phase 0)**. Please go star **[their repo](https://github.com/open-jarvis/OpenJarvis)** too. Full credits [below](#credits-openjarvis).
+> **Standing on the shoulders of giants.** ULTRON is built on **[OpenJarvis](https://github.com/open-jarvis/OpenJarvis)**, the local-first personal AI framework by **Jon Saad-Falcon, Avanika Narayan and the team at Stanford's [Hazy Research](https://hazyresearch.stanford.edu/) and [Scaling Intelligence Lab](https://scalingintelligence.stanford.edu/)** ([paper](https://arxiv.org/abs/2605.17172) · [project site](https://openjarvis.stanford.edu/)). All core agent, memory, skills and eval machinery is theirs. ULTRON adds the voice assistant layer + **Advanced AI (Phases 0–3 Complete)**. Please go star **[their repo](https://github.com/open-jarvis/OpenJarvis)** too. Full credits [below](#credits-openjarvis).
 
 ---
 
 ## 🧠 Advanced AI — What Makes This ULTRON Unique
 
-This isn't just another voice assistant. ULTRON includes a **full Advanced AI stack (Phase 0 complete)** that runs entirely on your machine — no cloud dependency, no subscription, no data leaving your PC.
+This isn't just another voice assistant. ULTRON includes a **full Advanced AI stack (Phases 0–3 complete)** that runs entirely on your machine — no cloud dependency, no subscription, no data leaving your PC.
 
-| Capability | What It Does | Why It Matters |
+| Capability | What It Does | Status |
 |---|---|---|
-| **Continuous Learning & Memory** | Episodic + Semantic fusion, nightly "dream cycle" consolidation, inverse RL preference learning from your approvals/denials/corrections | ULTRON *remembers* what you like, how you work, and gets better at serving you over time — automatically |
-| **Hierarchical Planning (H0→H3)** | 4-horizon planner: H0 (immediate tool use) → H1 (session goals) → H2 (daily/weekly) → H3 (strategic), with verification & pre-computed contingencies | Complex requests ("set up a new project with tests, CI, and docs") decompose into verified, fault-tolerant steps |
-| **Autonomous Skill Acquisition** | Discovers patterns in your tool usage → synthesizes Python skills via LLM → tests → installs with versioning & rollback | ULTRON *writes its own tools* for your recurring workflows — email triage, data pipelines, browser automation, anything |
-| **Multi-Modal World Model** | Unified perception (screen via vision, audio via Whisper, system telemetry, active app), predictive state transitions, cross-modal grounding ("click that" → finds UI element → executes) | ULTRON *sees and understands your desktop* — not just text, but visual layout, running apps, system state |
-| **Self-Improvement Loops** | Evolutionary architecture search (tool sets, prompts, routing), genetic prompt evolution, model routing optimization — validated against regression suites | ULTRON *optimizes its own brain* — discovers better prompt templates, tool configs, model routing strategies |
+| **Continuous Learning & Memory** | Episodic + Semantic fusion, nightly "dream cycle" consolidation, inverse RL preference learning from your approvals/denials/corrections | ✅ Phase 0 |
+| **Hierarchical Planning (H0→H3)** | 4-horizon planner: H0 (immediate tool use) → H1 (session goals) → H2 (daily/weekly) → H3 (strategic), with verification & pre-computed contingencies | ✅ Phase 0 + 1.1 |
+| **Autonomous Skill Acquisition** | Discovers patterns in your tool usage → synthesizes Python skills via LLM → tests → installs with versioning & rollback | ✅ Phase 0 + 1.5 |
+| **Multi-Modal World Model** | Unified perception (screen via vision, audio via Whisper, system telemetry, active app), predictive state transitions, cross-modal grounding ("click that" → finds UI element → executes) | ✅ Phase 0 + 1.3 |
+| **Self-Improvement Loops** | Evolutionary architecture search (tool sets, prompts, routing), genetic prompt evolution, model routing optimization — validated against regression suites | ✅ Phase 0 + 3 |
+| **Autonomous Operation** | Automated skill pipeline (discover→synthesize→install at 2 AM), daily brief generation (7 AM), goal persistence (5 min), context-aware interruption with focus mode detection | ✅ Phase 2 |
 
 **All Advanced AI modules live in `src/ultron/{memory,planning,skills,world_model,self_improvement,integration}/`** and integrate natively with the Ultron brain, tools, and safety systems.
 
@@ -100,7 +101,7 @@ Agents, skills, presets, memory backends, evals, learning loop — all via `ultr
                                          ├── Planning: H0–H3 Hierarchical Planner + Contingency Engine + Adversarial Verifier
                                          ├── Skills: Discovery → Synthesis → Versioned Registry (install/uninstall/rollback)
                                          ├── World Model: Perception (screen+audio+system) + Predictor + Cross-Modal Grounding
-                                         └── Self-Improvement: Architecture Search + Prompt Evolution (regression-validated)
+                                         └── Self-Improvement: Architecture Search + Prompt Evolution + Model Routing (regression-validated)
 ```
 
 **Everything listens on `127.0.0.1` only. Nothing is reachable from your network.**
@@ -274,6 +275,8 @@ The Advanced AI modules run automatically in background schedulers. You can also
 | **Grounding** | `ultron.world_model.resolve_reference("click that", perception)` |
 | **Architecture search** | `ultron.self_improvement.run_generation(population=8)` |
 | **Prompt evolution** | `ultron.self_improvement.evolve_prompts(generations=5)` |
+| **Model routing** | `ultron.self_improvement.route_task(task_type)` |
+| **Self-dev PR** | `ultron.self_improvement.create_self_dev_pr()` |
 
 **Python imports:**
 ```python
@@ -281,7 +284,7 @@ from ultron.memory import VectorStore, KnowledgeGraph, ConsolidationEngine, Pref
 from ultron.planning import HierarchicalPlanner, ContingencyEngine, Verifier
 from ultron.skills import SkillDiscovery, SkillSynthesis, SkillRegistry
 from ultron.world_model import PerceptionEngine, StatePredictor, CrossModalGrounding
-from ultron.self_improvement import ArchitectureSearch, PromptEvolution
+from ultron.self_improvement import ArchitectureSearch, PromptEvolution, ModelRouting
 ```
 
 ---
@@ -324,7 +327,7 @@ uv run ultron ask "Summarize this repo"
 uv run ultron doctor              # check your setup
 ```
 
-Presets (`morning-digest-*`, `deep-research`, `code-assistant`, `scheduled-monitor`, `chat-simple`), skills, memory, agents, evals — documented in [`docs/`](docs/).
+Presets (`morning-digest-*`, `deep-research`, `code-assistant`, `scheduled-monitor`, `chat-simple`), skills, memory, agents, evals, learning loop — documented in [`docs/`](docs/).
 
 ---
 
@@ -341,17 +344,17 @@ See [CONTRIBUTING.md](CONTRIBUTING.md). Good first issues: wake-word variants, i
 
 ## 🗺️ Roadmap
 
+- [x] **Advanced AI Phase 0:** Core modules (Memory, Planning, Skills, World Model, Self-Improvement)
+- [x] **Advanced AI Phase 1:** Integration (Planner→Brain, Preferences→Approvals, Grounding→Voice/Desktop, Consolidation Scheduler, Skill Loader)
+- [x] **Advanced AI Phase 2:** Autonomous Operation (Skill Pipeline, Daily Brief, Goal Persistence, Context-Aware Interruption)
+- [x] **Advanced AI Phase 3:** Self-Improvement Loop (Self-Dev PRs, Model Routing, Prompt Evolution, Verifier Mining)
 - [ ] One-click Windows installer
 - [ ] macOS + Linux desktop orb
 - [ ] Custom wake words from settings drawer
 - [ ] ULTRON logo/artwork (assets still carry upstream branding)
 - [ ] More free providers in default OmniRoute combo
-- [ ] **Advanced AI Phase 1:** Hierarchical planner ↔ brain tool loop integration
-- [ ] **Advanced AI Phase 2:** Skill discovery → synthesis → registry pipeline automation
-- [ ] **Advanced AI Phase 3:** World model ↔ desktop_control / browser_control integration
-- [ ] **Advanced AI Phase 4:** Self-improvement loop: architecture search → self-dev → regression validation
-- [ ] **Advanced AI Phase 5:** Preference learner ↔ proactive agent approval decisions
-- [ ] **Advanced AI Phase 6:** Cross-modal grounding ↔ voice channel + desktop control
+- [ ] **Advanced AI Phase 4:** Platform & UX (plugin marketplace, mobile companion, orb theming)
+- [ ] **Advanced AI Phase 5:** Hardening & Scale (encryption, TPM keys, signed skills, GDPR export, multi-device sync)
 
 ---
 
@@ -394,6 +397,8 @@ ULTRON is free and always will be. A ⭐ on GitHub helps others find it; a coffe
 
 > **Send only USDT or ETH on Ethereum (ERC-20) to the crypto address.** Tokens sent on other networks (Tron/TRC-20, BNB/BEP-20, etc.) cannot be recovered.
 
+> **Note:** Replace `assets/donate-upi.png` and `assets/donate-usdt-erc20.png` with your new QR code images when ready.
+
 ### Early Access for Supporters
 
 New features reach supporters first, then free for everyone ~6 weeks later. Nothing working today will ever be locked.
@@ -422,7 +427,7 @@ ULTRON would not exist without **[OpenJarvis](https://github.com/open-jarvis/Ope
 
 **ULTRON adds:** voice layer (desktop orb/tray, offline "Ultron" wake word, holographic HUD), OmniRoute free-model engine with local fallback, assistant brain & tools (PC, browser, desktop control, reminders, calendar, Gmail, screen reading), ULTRON voice, Telegram voice notes, secret redaction, telemetry removal.
 
-**This fork adds (Advanced AI Phase 0):** continuous memory consolidation with inverse RL preference learning, 4-horizon hierarchical planner with verification & contingencies, autonomous skill discovery → synthesis → versioned registry, multi-modal perception (screen+audio+system) with predictive world model & cross-modal grounding, evolutionary architecture search & prompt evolution for self-improvement.
+**This fork adds (Advanced AI Phases 0–3):** continuous memory consolidation with inverse RL preference learning, 4-horizon hierarchical planner with verification & contingencies, autonomous skill discovery → synthesis → versioned registry with hot-reload, multi-modal perception (screen+audio+system) with predictive world model & cross-modal grounding, evolutionary architecture search & prompt evolution for self-improvement, automated self-dev PR creation, bandit-based model routing, verifier failure mining for contingency coverage.
 
 ULTRON is a derivative work under [Apache License 2.0](LICENSE); original copyright kept, attribution in [NOTICE](NOTICE). Project site: [openjarvis.stanford.edu](https://openjarvis.stanford.edu/). For research, cite the original paper:
 
