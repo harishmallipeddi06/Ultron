@@ -40,6 +40,8 @@ try:
         verify_action_outcome,
         get_contingency_plan,
     )
+    # Phase 3: Model Routing
+    from ultron.self_improvement.model_routing import record_model_call, classify_task_type
     ADVANCED_AI_AVAILABLE = True
 except Exception as _exc:
     ADVANCED_AI_AVAILABLE = False
@@ -48,6 +50,8 @@ except Exception as _exc:
     get_learned_preferences = lambda: {}
     verify_action_outcome = lambda a, p, ac: {"passed": True}
     get_contingency_plan = lambda a, c: []
+    record_model_call = lambda *a, **k: None
+    classify_task_type = lambda *a, **k: "general_chat"
 
 logger = logging.getLogger(__name__)
 
@@ -1853,11 +1857,30 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     # with none, the model took #1 (the site logo) on Amazon 5/5; "low" on the first
     # round only fixed that (4/5) without slowing the clicks that follow.
     page_task = bool(live) and "page open in the user's" in live
+
+    # Phase 3: Model Routing Optimizer - select best model for this task
+    tools_called_this_response: list[str] = []
+    model_override = None
+    task_type = "general_chat"
+    if ADVANCED_AI_AVAILABLE:
+        try:
+            from ultron.self_improvement.model_routing import get_routing_decision
+            decision = get_routing_decision(last)
+            model_override = decision.get("recommended_model")
+            task_type = decision.get("task_type", "general_chat")
+            logger.debug(f"Model routing: task={task_type} -> {model_override}")
+        except Exception as e:
+            logger.debug(f"Model routing failed: {e}")
+
+    # Track start time for latency measurement
+    response_start = time.time()
+
     for _ in range(
         12
     ):  # bounded tool rounds (the model often does one click per round)
         gen = _chat_stream(
-            convo, own_browser, effort="low" if page_task and rounds == 0 else None
+            convo, own_browser, model=model_override or BRAIN_MODEL,
+            effort="low" if page_task and rounds == 0 else None
         )
         buf, live, muted = "", False, False
         while True:
@@ -1992,6 +2015,9 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
                     "something different, or tell the user what is blocking."
                 )
             else:
+                # Track tools called for model routing learning
+                tools_called_this_response.append(tool_name)
+
                 # Predict outcome for verification
                 predicted = f"Tool {tool_name} executes successfully with args {args}"
                 result = _run_tool(conv, tool_name, args, last)
@@ -2039,6 +2065,22 @@ def reply_events(conv: str, messages: list[dict[str, Any]]):
     yield (" " if shown else "") + (
         text or "I ran out of steps before finishing that. Ask me to continue."
     )
+
+    # Phase 3: Record model call outcome for routing optimization
+    if ADVANCED_AI_AVAILABLE and model_override:
+        try:
+            latency_ms = (time.time() - response_start) * 1000
+            # Consider success if we got a response (not an error)
+            success = bool(text and text.strip())
+            record_model_call(
+                model=model_override,
+                task_type=task_type,
+                latency_ms=latency_ms,
+                success=success,
+                tokens=len(text) // 4,  # Rough token estimate
+            )
+        except Exception as e:
+            logger.debug(f"Model call recording failed: {e}")
 
 
 def reply(conv: str, messages: list[dict[str, Any]]) -> tuple[str, bool]:

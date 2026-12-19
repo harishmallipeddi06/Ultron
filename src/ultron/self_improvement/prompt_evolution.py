@@ -6,6 +6,7 @@ based on user feedback, correction patterns, and task success rates.
 
 from __future__ import annotations
 import json
+import logging
 import os
 import random
 import re
@@ -18,11 +19,13 @@ from typing import Any
 
 from ultron.core.paths import get_config_dir
 from ultron.memory.preference_learner import get_preferences
+from ultron.memory.vector_store import search_memories
 
 CONFIG_DIR = get_config_dir()
 PROMPT_EVO_DB = CONFIG_DIR / "prompt_evolution.db"
 
 _lock = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -354,8 +357,6 @@ def render_template(template: PromptTemplate, context: dict[str, Any]) -> str:
 
 def evaluate_prompt(template: PromptTemplate, test_cases: list[dict]) -> dict[str, float]:
     """Evaluate a prompt template against test cases."""
-    # This would run the prompt through actual LLM calls
-    # For now, return heuristic scores based on template properties
     scores = {}
 
     # Length penalty (shorter is better for latency)
@@ -363,7 +364,7 @@ def evaluate_prompt(template: PromptTemplate, test_cases: list[dict]) -> dict[st
     scores["token_efficiency"] = max(0.0, 1.0 - length / 10000)
 
     # Placeholder coverage
-    scores["placeholder_coverage"] = len(template.placeholders) / 10  # Normalize
+    scores["placeholder_coverage"] = min(1.0, len(template.placeholders) / 10)
 
     # Constraint richness (more specific rules = better)
     constraint_count = template.template.count("\n-")
@@ -371,7 +372,6 @@ def evaluate_prompt(template: PromptTemplate, test_cases: list[dict]) -> dict[st
 
     # Category-specific
     if template.category == "system":
-        # Check for key rules
         has_tool_rule = "tool" in template.template.lower()
         has_verification = "verif" in template.template.lower() or "check" in template.template.lower()
         has_conciseness = "sentence" in template.template.lower() or "short" in template.template.lower()
@@ -388,13 +388,123 @@ def evaluate_prompt(template: PromptTemplate, test_cases: list[dict]) -> dict[st
         "token_efficiency": 0.2,
         "placeholder_coverage": 0.1,
         "constraint_richness": 0.2,
-        "rule_completeness": 0.3,
-        "critic_quality": 0.3,
+        "rule_completeness": 0.25,
+        "critic_quality": 0.25,
     }
     fitness = sum(scores.get(k, 0) * w for k, w in weights.items())
     scores["overall"] = fitness
 
     return scores
+
+
+def evaluate_on_conversation_history(template: PromptTemplate, limit: int = 100) -> dict[str, float]:
+    """Evaluate prompt against real conversation history from vector store."""
+    try:
+        from ultron.memory.vector_store import search_memories
+        from ultron.memory.preference_learner import get_preferences
+
+        # Get recent conversations
+        memories = search_memories("", k=limit)  # Empty query gets recent
+        if not memories:
+            return {"error": "No conversation history"}
+
+        # Get user preferences for context
+        prefs = get_preferences()
+
+        scores = {}
+
+        # Approval rate proxy: ratio of actions that weren't denied/corrected
+        approvals = 0
+        corrections = 0
+        total_actions = 0
+
+        for mem in memories:
+            meta = mem.get("metadata", {})
+            if meta.get("type") == "action":
+                total_actions += 1
+                result = str(meta.get("result", "")).lower()
+                if "denied" in result or "cancelled" in result:
+                    corrections += 1
+                elif "error" not in result and "failed" not in result:
+                    approvals += 1
+
+        if total_actions > 0:
+            scores["approval_rate"] = approvals / total_actions
+            scores["correction_rate"] = corrections / total_actions
+        else:
+            scores["approval_rate"] = 0.5
+            scores["correction_rate"] = 0.0
+
+        # Task completion proxy: memories marked as completed
+        completed = sum(1 for m in memories if m.get("metadata", {}).get("status") == "completed")
+        scores["task_completion"] = completed / len(memories) if memories else 0.0
+
+        # Token efficiency from preference learner
+        scores["token_efficiency"] = prefs.get("brevity", 0.5)
+
+        # User satisfaction proxy: weighted combination
+        scores["user_satisfaction"] = (
+            0.4 * scores.get("approval_rate", 0.5) +
+            0.3 * (1 - scores.get("correction_rate", 0)) +
+            0.2 * scores.get("task_completion", 0.5) +
+            0.1 * scores.get("token_efficiency", 0.5)
+        )
+
+        # Overall fitness
+        scores["overall"] = (
+            0.5 * scores["user_satisfaction"] +
+            0.2 * scores.get("rule_completeness", 0) +
+            0.2 * scores.get("critic_quality", 0) +
+            0.1 * scores.get("constraint_richness", 0)
+        )
+
+        return scores
+
+    except Exception as e:
+        logger.warning(f"Conversation history evaluation failed: {e}")
+        return {"overall": 0.0, "error": str(e)}
+
+
+def deploy_champion_prompt(category: str, min_fitness_delta: float = 0.05) -> bool:
+    """Deploy champion prompt if fitness improvement exceeds threshold."""
+    try:
+        best = get_best_prompt(category)
+        if not best or best.fitness is None:
+            return False
+
+        # Get current deployed prompt (base template)
+        current = get_templates_by_category(category, evaluated_only=True)
+        current = [t for t in current if t.metadata.get("base", False)]
+        current_fitness = current[0].fitness if current else 0.0
+
+        if best.fitness - current_fitness >= min_fitness_delta:
+            # Mark as deployed
+            best.metadata["deployed"] = True
+            best.metadata["deployed_ts"] = time.time()
+            best.metadata["replaced_fitness"] = current_fitness
+            save_template(best)
+
+            logger.info(f"Deployed champion prompt for {category}: {best.name} (fitness: {best.fitness:.3f} vs {current_fitness:.3f})")
+            return True
+
+        return False
+
+    except Exception as e:
+        logger.warning(f"Champion deployment failed: {e}")
+        return False
+
+
+def get_deployed_prompt(category: str) -> PromptTemplate | None:
+    """Get currently deployed prompt for a category."""
+    templates = get_templates_by_category(category, evaluated_only=True)
+    for t in templates:
+        if t.metadata.get("deployed", False):
+            return t
+    # Fallback to base
+    for t in templates:
+        if t.metadata.get("base", False):
+            return t
+    return templates[0] if templates else None
 
 
 def record_evaluation(prompt_id: str, metric: str, value: float, context: dict | None = None) -> None:

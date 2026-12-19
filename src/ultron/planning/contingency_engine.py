@@ -7,9 +7,11 @@ Reduces latency on errors, enables true autonomy.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -26,6 +28,7 @@ LOCAL_URL = os.environ.get("OLLAMA_HOST", "http://localhost:11434").rstrip("/")
 PLANNER_MODEL = os.environ.get("ULTRON_PLANNER_MODEL", "qwen3.5:2b")
 
 _lock = threading.Lock()
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -355,6 +358,141 @@ def learn_from_history() -> int:
             learned += 1
 
     return learned
+
+
+def mine_verifier_failures() -> int:
+    """Analyze verifier failures to auto-generate contingencies."""
+    try:
+        from ultron.memory.vector_store import search_memories
+
+        # Search for verifier failure memories
+        failures = search_memories("verification failed", k=200)
+
+        learned = 0
+        for mem in failures:
+            meta = mem.get("metadata", {})
+            if meta.get("type") != "verification":
+                continue
+
+            action = meta.get("action", "")
+            issues = meta.get("issues", [])
+
+            if not action or not issues:
+                continue
+
+            # Create failure mode for each issue
+            for i, issue in enumerate(issues):
+                fm_id = f"{action}:verifier_{i}:{int(time.time())}"
+
+                with _lock, _get_db() as con:
+                    # Check if already exists
+                    existing = con.execute(
+                        "SELECT id FROM failure_modes WHERE id = ?", (fm_id,)
+                    ).fetchone()
+                    if existing:
+                        continue
+
+                    con.execute(
+                        "INSERT INTO failure_modes (id, action_pattern, failure_type, condition, probability, severity, created_ts) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (fm_id, action, "verification_failed", issue, 0.7, "high", time.time()),
+                    )
+
+                # Generate contingency for this failure mode
+                context = {"action": action, "issue": issue, "source": "verifier"}
+                ensure_contingencies(action, context)
+                learned += 1
+
+        return learned
+
+    except Exception as e:
+        logger.warning(f"Verifier failure mining error: {e}")
+        return 0
+
+
+def auto_discover_failure_modes(min_occurrences: int = 3) -> int:
+    """Discover new failure modes from execution history patterns."""
+    with _get_db() as con:
+        # Find common error patterns in execution history
+        rows = con.execute(
+            """
+            SELECT eh.action_pattern,
+                   GROUP_CONCAT(eh.outcome) as outcomes,
+                   COUNT(*) as cnt
+            FROM execution_history eh
+            WHERE eh.outcome IN ('failed', 'timeout', 'error', 'denied')
+            GROUP BY eh.action_pattern
+            HAVING cnt >= ?
+            """,
+            (min_occurrences,),
+        ).fetchall()
+
+        learned = 0
+        for action_pattern, outcomes, cnt in rows:
+            outcome_list = outcomes.split(",")
+
+            # Cluster by failure type
+            from collections import Counter
+            outcome_counts = Counter(outcome_list)
+
+            for failure_type, type_count in outcome_counts.items():
+                if type_count >= min_occurrences:
+                    fm_id = f"{action_pattern}:{failure_type}:{int(time.time())}"
+
+                    # Check if exists
+                    existing = con.execute(
+                        "SELECT id FROM failure_modes WHERE action_pattern = ? AND failure_type = ?",
+                        (action_pattern, failure_type),
+                    ).fetchone()
+
+                    if not existing:
+                        severity = "critical" if type_count > 10 else "high" if type_count > 5 else "medium"
+                        con.execute(
+                            "INSERT INTO failure_modes (id, action_pattern, failure_type, condition, probability, severity, observed_count, last_seen, created_ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                            (fm_id, action_pattern, failure_type,
+                             f"Auto-discovered: {type_count} occurrences",
+                             min(0.95, type_count / 20), severity, type_count, time.time(), time.time()),
+                        )
+
+                        # Generate contingency
+                        ensure_contingencies(action_pattern, {"source": "auto_discovery", "failure_type": failure_type})
+                        learned += 1
+
+        return learned
+
+
+def get_coverage_stats() -> dict[str, Any]:
+    """Get contingency coverage statistics."""
+    with _get_db() as con:
+        total_actions = con.execute(
+            "SELECT COUNT(DISTINCT action_pattern) FROM execution_history"
+        ).fetchone()[0]
+
+        covered_actions = con.execute(
+            "SELECT COUNT(DISTINCT fm.action_pattern) FROM failure_modes fm JOIN contingency_plans cp ON fm.id = cp.failure_mode_id"
+        ).fetchone()[0]
+
+        total_failure_modes = con.execute("SELECT COUNT(*) FROM failure_modes").fetchone()[0]
+        total_contingencies = con.execute("SELECT COUNT(*) FROM contingency_plans").fetchone()[0]
+
+        # Failed actions without contingencies
+        uncovered = con.execute(
+            """
+            SELECT DISTINCT eh.action_pattern
+            FROM execution_history eh
+            LEFT JOIN failure_modes fm ON fm.action_pattern = eh.action_pattern
+            LEFT JOIN contingency_plans cp ON cp.failure_mode_id = fm.id
+            WHERE eh.outcome IN ('failed', 'timeout', 'error', 'denied') AND cp.failure_mode_id IS NULL
+            """
+        ).fetchall()
+
+    return {
+        "total_action_patterns": total_actions,
+        "covered_action_patterns": covered_actions,
+        "coverage_pct": (covered_actions / total_actions * 100) if total_actions > 0 else 0,
+        "total_failure_modes": total_failure_modes,
+        "total_contingencies": total_contingencies,
+        "uncovered_failures": [r[0] for r in uncovered],
+    }
 
 
 if __name__ == "__main__":

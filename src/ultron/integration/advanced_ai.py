@@ -37,7 +37,13 @@ def start_advanced_ai() -> None:
     # Start interruption manager
     threading.Thread(target=_interruption_scheduler, name="ultron-interruption", daemon=True).start()
 
-    logger.info("Advanced AI modules started")
+    # Phase 3: Self-Improvement Loop
+    threading.Thread(target=_self_improvement_scheduler, name="ultron-self-improvement", daemon=True).start()
+    threading.Thread(target=_prompt_evolution_scheduler, name="ultron-prompt-evolution", daemon=True).start()
+    threading.Thread(target=_model_routing_scheduler, name="ultron-model-routing", daemon=True).start()
+    threading.Thread(target=_failure_mining_scheduler, name="ultron-failure-mining", daemon=True).start()
+
+    logger.info("Advanced AI modules started (including Phase 3)")
 
 
 def _consolidation_scheduler() -> None:
@@ -458,6 +464,125 @@ def queue_notification(content: str, importance: float = 0.5, context: dict | No
             "queued_ts": time.time(),
         },
     )
+
+
+# =====================================================================
+# Phase 3: Self-Improvement Loop Schedulers
+# =====================================================================
+
+def _self_improvement_scheduler() -> None:
+    """Run self-improvement cycle: architecture search -> test -> PR."""
+    while True:
+        try:
+            # Run weekly (Sunday 3 AM)
+            now = time.localtime()
+            if now.tm_wday == 6 and now.tm_hour == 3 and now.tm_min < 30:
+                logger.info("Running weekly self-improvement cycle...")
+                from ultron.self_improvement.self_dev_pr import run_self_improvement_cycle
+                result = run_self_improvement_cycle()
+
+                if result.get("success"):
+                    logger.info(f"Self-improvement PR created: {result.get('pr_url')}")
+                else:
+                    logger.warning(f"Self-improvement cycle failed: {result.get('error')}")
+
+                # Also check and merge any ready PRs
+                from ultron.self_improvement.self_dev_pr import check_and_merge_prs
+                merged = check_and_merge_prs()
+                if merged:
+                    logger.info(f"Auto-merged {len(merged)} self-improvement PRs")
+
+                # Sleep until next week
+                time.sleep(7 * 24 * 3600)
+            else:
+                time.sleep(3600)  # Check hourly
+        except Exception as e:
+            logger.warning(f"Self-improvement scheduler error: {e}")
+            time.sleep(3600)
+
+
+def _prompt_evolution_scheduler() -> None:
+    """Run prompt evolution on conversation history."""
+    while True:
+        try:
+            # Run every 3 days
+            time.sleep(3 * 24 * 3600)
+
+            logger.info("Running prompt evolution...")
+            from ultron.self_improvement.prompt_evolution import evolve_prompts, deploy_champion_prompt
+
+            categories = ["system", "tool_desc", "response_guide", "verification"]
+            for cat in categories:
+                try:
+                    evolve_prompts(cat, generations=5, population=15)
+                    deployed = deploy_champion_prompt(cat, min_fitness_delta=0.05)
+                    if deployed:
+                        logger.info(f"Deployed new champion prompt for {cat}")
+                except Exception as e:
+                    logger.warning(f"Prompt evolution failed for {cat}: {e}")
+
+        except Exception as e:
+            logger.warning(f"Prompt evolution scheduler error: {e}")
+            time.sleep(24 * 3600)
+
+
+def _model_routing_scheduler() -> None:
+    """Periodically optimize model routing based on accumulated stats."""
+    while True:
+        try:
+            # Run daily at 4 AM
+            now = time.localtime()
+            if now.tm_hour == 4 and now.tm_min < 30:
+                logger.info("Optimizing model routing...")
+                from ultron.self_improvement.model_routing import get_routing_policy
+
+                # Log routing policies for all task types
+                for task_type in ["weather", "web_search", "email_read", "email_write", "pc_control",
+                                 "screen_reading", "memory_recall", "calendar", "reminder", "file_ops",
+                                 "media_control", "system_status", "general_chat", "coding", "analysis",
+                                 "creative", "planning"]:
+                    policy = get_routing_policy(task_type)
+                    logger.info(f"Routing for {task_type}: {policy['recommended']} (top 3: {policy['ranked_models'][:3]})")
+
+                time.sleep(24 * 3600)
+            else:
+                time.sleep(3600)
+        except Exception as e:
+            logger.warning(f"Model routing scheduler error: {e}")
+            time.sleep(3600)
+
+
+def _failure_mining_scheduler() -> None:
+    """Mine verifier failures and auto-discover failure modes."""
+    while True:
+        try:
+            # Run daily at 5 AM
+            now = time.localtime()
+            if now.tm_hour == 5 and now.tm_min < 30:
+                logger.info("Running failure mode mining...")
+
+                from ultron.planning.contingency_engine import (
+                    mine_verifier_failures, auto_discover_failure_modes, get_coverage_stats
+                )
+
+                learned1 = mine_verifier_failures()
+                learned2 = auto_discover_failure_modes()
+
+                logger.info(f"Failure mining: {learned1} from verifier, {learned2} from history")
+
+                # Log coverage
+                coverage = get_coverage_stats()
+                logger.info(f"Contingency coverage: {coverage['coverage_pct']:.1f}% ({coverage['covered_action_patterns']}/{coverage['total_action_patterns']})")
+
+                if coverage['uncovered_failures']:
+                    logger.warning(f"Uncovered failure patterns: {coverage['uncovered_failures'][:10]}")
+
+                time.sleep(24 * 3600)
+            else:
+                time.sleep(3600)
+        except Exception as e:
+            logger.warning(f"Failure mining scheduler error: {e}")
+            time.sleep(3600)
 
 
 # Initialize on import
