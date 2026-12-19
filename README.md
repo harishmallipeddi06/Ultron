@@ -390,12 +390,12 @@ ULTRON is free and always will be. A ⭐ on GitHub helps others find it; a coffe
 
 | From India · UPI | Outside India · USDT (ERC-20) |
 | :---: | :---: |
-| <img src="assets/donate-upi.png" alt="UPI QR code" width="180"> | <img src="assets/donate-upi.png" alt="UPI QR code (also for USDT)" width="180"> |
+| <img src="assets/donate-upi.jpeg" alt="UPI QR code" width="180"> | <img src="assets/donate-upi.jpeg" alt="UPI QR code (also for USDT)" width="180"> |
 | Scan with any UPI app · a chai or coffee ☕ | Scan with any UPI app · a chai or coffee ☕ |
 
 </div>
 
-> **Note:** Using UPI QR for both. Update `assets/donate-upi.png` when ready.
+> **Note:** Using UPI QR for both. Update `assets/donate-upi.jpeg` when ready.
 
 ### Early Access for Supporters
 
