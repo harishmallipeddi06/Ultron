@@ -20,6 +20,7 @@ import { track, hashId } from './lib/analytics';
 import { offerAnalyticsChoice } from './lib/analytics-invitation';
 import { MarketplacePage } from './pages/MarketplacePage';
 import { ConversationHistoryPage } from './pages/ConversationHistoryPage';
+import { OrganizationPage } from './pages/OrganizationPage';
 
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
@@ -208,6 +209,7 @@ export default function App() {
         <Route path="ultron" element={<UltronPage />} />
         <Route path="marketplace" element={<MarketplacePage />} />
           <Route path="conversation-history" element={<ConversationHistoryPage />} />
+<Route path="org/:orgId" element={<OrganizationPage />} />
       </Routes>
       <Toaster position="bottom-right" />
       {commandPaletteOpen && <CommandPalette />}

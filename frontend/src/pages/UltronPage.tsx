@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronDown, Crosshair, Eye, History, Mic, MicOff, Send, Settings2, Square, X, MessageSquare, Bell, Zap, GitBranch, Code, Layers } from 'lucide-react';
+import { ChevronDown, Crosshair, Eye, History, Mic, MicOff, Send, Settings2, Square, X, MessageSquare, Bell, Zap, GitBranch, Code, Layers, Users, Building2 } from 'lucide-react';
 import { authHeaders, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, onPhone, saveLink, speakNative, stopNative, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
@@ -2152,6 +2152,17 @@ export function UltronPage() {
                 </>
               )}
             </fieldset>
+            <fieldset>
+              <legend>Organization</legend>
+              <p className="jv-hint" style={{ marginBottom: 8 }}>
+                Manage team members, billing, API keys, and SSO for your organization.
+              </p>
+              <button className="jv-reset" onClick={() => { setShowSettings(false); navigate('/org/me'); }}>
+                <Building2 size={16} style={{marginRight: 8}} />
+                Open Organization Settings
+              </button>
+            </fieldset>
+
             <fieldset>
               <legend>Supporter</legend>
               {supporter ? (

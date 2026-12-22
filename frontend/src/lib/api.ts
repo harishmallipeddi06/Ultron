@@ -119,6 +119,33 @@ export const authHeaders = (
   return h;
 };
 
+/** Headers for organization API calls - includes X-User-ID. */
+export const orgAuthHeaders = (
+  extra: Record<string, string> = {},
+): Record<string, string> => {
+  const headers = authHeaders(extra);
+  // Get or create a persistent user ID for this browser
+  let userId = localStorage.getItem('openjarvis.userId');
+  if (!userId) {
+    userId = 'user_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem('openjarvis.userId', userId);
+  }
+  headers['X-User-ID'] = userId;
+  return headers;
+};
+
+/** Centralized fetch for organization API: prepends getBase() and injects the
+ * Bearer auth header + X-User-ID on every call. */
+export const orgApiFetch = (
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> => {
+  const headers = orgAuthHeaders(
+    (init.headers as Record<string, string> | undefined) ?? {},
+  );
+  return fetch(`${getBase()}${path}`, { ...init, headers });
+};
+
 // Centralized fetch for the local server: prepends getBase() and injects the
 // Bearer auth header (when a key is set) on every call. Using this everywhere
 // guarantees no /v1 or /api request is sent without auth — the bug in #266 was
