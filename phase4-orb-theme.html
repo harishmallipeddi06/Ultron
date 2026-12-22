@@ -1,0 +1,642 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="claude:viewport-fit-sides" content="cover">
+  <meta name="claude:search" content="Ultron Phase 4: Orb theming and HUD enhancements. Customize the neural orb appearance with JSON theme schema, choose from preset palettes or create custom themes, and view live preview. Also includes energy monitoring dashboard, skill marketplace browser, and wake word configuration.">
+  <title>Ultron Phase 4 — Orb Theming & HUD</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    :root {
+      --bg-primary: #0a0000;
+      --bg-secondary: #120000;
+      --bg-tertiary: #1a0505;
+      --bg-card: #150202;
+      --bg-hover: #1f0808;
+      --bg-active: #2a0a0a;
+
+      --ultron-primary: #ff1a1a;
+      --ultron-primary-glow: #ff3333;
+      --ultron-secondary: #cc0000;
+      --ultron-accent: #ff6600;
+      --ultron-gold: #ffaa00;
+
+      --text-primary: #ffeaea;
+      --text-secondary: #ccaaaa;
+      --text-muted: #886666;
+      --text-accent: #ffaa00;
+
+      --border-primary: #330808;
+      --border-secondary: #441111;
+      --border-glow: #ff1a1a40;
+
+      --success: #00ff88;
+      --warning: #ffaa00;
+      --error: #ff3333;
+      --info: #00aaff;
+
+      --orb-idle: #ff1a1a;
+      --orb-listening: #00ff88;
+      --orb-thinking: #ffaa00;
+      --orb-speaking: #ff1a1a;
+      --orb-error: #ff0000;
+
+      --glow-sm: 0 0 8px var(--ultron-primary-glow);
+      --glow-md: 0 0 20px var(--ultron-primary-glow), 0 0 40px var(--ultron-secondary);
+      --glow-lg: 0 0 30px var(--ultron-primary-glow), 0 0 60px var(--ultron-secondary), 0 0 90px #cc0000;
+      --shadow-card: 0 4px 24px rgba(255, 26, 26, 0.15);
+      --shadow-elevated: 0 8px 48px rgba(255, 26, 26, 0.25);
+
+      --transition-fast: 150ms ease-out;
+      --transition-normal: 300ms ease-out;
+      --transition-slow: 500ms ease-out;
+      --pulse-duration: 2s;
+      --orb-breath: 3s;
+    }
+
+    body {
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      padding: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
+      margin: 0;
+    }
+
+    h1 {
+      font-size: clamp(1.5rem, 4vw, 2.5rem);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      margin-bottom: 1rem;
+    }
+
+    h2 {
+      font-size: clamp(1.25rem, 3vw, 1.75rem);
+      font-weight: 500;
+      letter-spacing: -0.01em;
+      margin: 1.5rem 0 0.75rem;
+    }
+
+    h3 {
+      font-size: 1rem;
+      font-weight: 500;
+      letter-spacing: -0.005em;
+      margin: 1rem 0 0.5rem;
+    }
+
+    p {
+      line-height: 1.6;
+      margin-bottom: 1rem;
+    }
+
+    .section {
+      padding: 1.5rem 0;
+      border-bottom: 1px solid var(--border-primary);
+    }
+
+    .section:last-child { border-bottom: none; }
+
+    .theme-preview {
+      background: var(--bg-card);
+      border: 1px solid var(--border-primary);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1rem 0;
+      min-height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-primary);
+    }
+
+    .theme-control-row {
+      display: flex;
+      gap: 0.75rem;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .theme-btn {
+      flex: 1;
+      min-width: 80px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border-secondary);
+      border-radius: 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .theme-btn:hover {
+      border-color: var(--ultron-primary);
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+
+    .theme-btn.active {
+      border-color: var(--ultron-primary);
+      color: var(--text-primary);
+      background: var(--bg-hover);
+      box-shadow: var(--glow-sm);
+    }
+
+    .theme-input {
+      flex: 1;
+      min-width: 150px;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid var(--border-secondary);
+      border-radius: 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .theme-input:focus {
+      outline: none;
+      border-color: var(--ultron-primary);
+      box-shadow: 0 0 0 3px var(--border-glow);
+    }
+
+    .hud-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-primary);
+      border-radius: 12px;
+      box-shadow: var(--shadow-card);
+      padding: 1.25rem;
+      margin: 1rem 0;
+    }
+
+    .hud-panel:hover {
+      border-color: var(--border-secondary);
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .hud-panel.glow {
+      box-shadow: var(--glow-md), var(--shadow-card);
+    }
+
+    .hud-label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+      font-size: 0.875rem;
+    }
+
+    .hud-label Zap { color: var(--ultron-primary); }
+
+    .energy-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 0.75rem;
+      margin-top: 1rem;
+    }
+
+    .stat-card {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-secondary);
+      border-radius: 8px;
+      padding: 0.75rem;
+      text-align: center;
+    }
+
+    .stat-card .hud-mono {
+      font-family: 'JetBrains Mono', 'Fira Code', monospace;
+      font-size: 1.5rem;
+      font-weight: 600;
+    }
+
+    .stat-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 4px;
+      background: var(--bg-tertiary);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-top: 0.25rem;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--ultron-primary), var(--ultron-accent));
+      border-radius: 2px;
+      transition: width var(--transition-fast);
+    }
+
+    .orb-controls {
+      display: flex;
+      gap: 0.5rem;
+      margin-top: 1rem;
+      flex-wrap: wrap;
+    }
+
+    .orb-btn {
+      flex: 1;
+      min-width: 80px;
+      padding: 0.5rem;
+      border: none;
+      border-radius: 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all var(--transition-fast);
+    }
+
+    .orb-btn:hover {
+      background: var(--bg-hover);
+    }
+
+    .orb-btn.active {
+      background: var(--ultron-primary);
+      color: white;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.65rem;
+      font-weight: 500;
+    }
+
+    .badge-primary { background: var(--ultron-primary); color: white; }
+    .badge-warning { background: var(--warning); color: black; }
+    .badge-success { background: var(--success); color: black; }
+    .badge-info { background: var(--info); color: white; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Ultron Phase 4 — Orb Theming & HUD</h1>
+
+  <p class="text-xs text-muted" style={{ color: 'var(--color-text-tertiary)' }}>
+    Customize the neural orb appearance with JSON theme schema and live preview.
+  </p>
+
+  <!-- Orb Theme Presets -->
+  <section class="section">
+    <h2>Orb Theme Presets</h2>
+    <p>Choose from preset palettes or create a custom theme using the JSON schema.</p>
+
+    <div class="theme-control-row">
+      <button class="theme-btn active" data-theme="ultron-red">Ultron Red</button>
+      <button class="theme-btn" data-theme="ultron-blue">Ultron Blue</button>
+      <button class="theme-btn" data-theme="ultron-green">Ultron Green</button>
+      <button class="theme-btn" data-theme="custom">Custom</button>
+    </div>
+
+    <div id="themePreview" class="theme-preview" style={{ background: 'var(--bg-card)' }}>
+      <div style={{
+        width: 60px, height: 60px,
+        borderRadius: 50,
+        background: 'radial-gradient(circle at 30% 30%, var(--ultron-primary-glow) 0%, var(--ultron-primary) 40%, var(--ultron-secondary) 70%, #880000 100%)',
+        boxShadow: 'inset 0 -20px 40px rgba(0,0,0,0.4), inset 0 20px 40px rgba(255,255,255,0.1), var(--glow-lg)',
+        animation: 'orb-breathe 3s ease-in-out infinite'
+      }} />
+      <span class="text-xs" style={{ marginLeft: '0.5rem', color: 'var(--text-muted)' }}>Tap to customize</span>
+    </div>
+
+    <div class="theme-control-row" style={{ marginTop: '1rem' }}>
+      <input type="color" id="customColorInput" class="theme-input" value="#ff1a1a">
+      <span class="text-xs" style={{ color: 'var(--text-muted)', marginLeft: '0.5rem' }}>#ff1a1a</span>
+    </div>
+
+    <p class="text-xs text-muted" style={{ marginTop: '0.5rem', color: 'var(--text-secondary)' }}>
+      JSON Theme Schema: <code>{ "primary": "#ff1a1a", "secondary": "#cc0000", "accent": "#ff6600", "bgPrimary": "#0a0000", "bgSecondary": "#120000" }</code>
+    </p>
+  </section>
+
+  <!-- Energy HUD Dashboard -->
+  <section class="section">
+    <h2>Energy Monitoring Dashboard</h2>
+    <p>Real-time energy consumption, power metrics, and per-token efficiency.</p>
+
+    <div class="hud-panel">
+      <div class="hud-label">
+        <Zap size={12} style={{ color: 'var(--ultron-primary)' }} /> Energy Monitoring
+      </div>
+      <div class="energy-stats" id="energyStats">
+        <div class="stat-card">
+          <div class="hud-mono" id="totalEnergy">0.0</div>
+          <div class="stat-label">Total Energy (kJ)</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-mono" id="energyPerToken">0.000</div>
+          <div class="stat-label">Energy / Token (J)</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-mono" id="avgPower">0.0</div>
+          <div class="stat-label">Avg Power (W)</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-mono" id="totalRequests">0</div>
+          <div class="stat-label">Total Requests</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-mono" id="tokensProcessed">0</div>
+          <div class="stat-label">Tokens Processed</div>
+        </div>
+        <div class="stat-card">
+          <div class="hud-mono" id="thermalStatus">Cool</div>
+          <div class="stat-label">Thermal Status</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-panel" style={{ marginTop: '1rem' }}>
+      <div class="hud-label">
+        <Gauge size={12} style={{ color: 'var(--ultron-primary)' }} /> Power Chart
+      </div>
+      <div class="h-48" id="powerChart">
+        <div style={{
+          height: '100%',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          color: 'var(--color-text-tertiary)'
+        }}>
+          <span id="noData">Awaiting telemetry…</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Skill Marketplace -->
+  <section class="section">
+    <h2>Plugin Marketplace</h2>
+    <p>Browse, install, and manage ULTRON skills as packaged plugins.</p>
+
+    <div class="hud-panel">
+      <div class="hud-label">
+        <Info size={12} style={{ color: 'var(--ultron-primary)' }} /> Installed Skills
+      </div>
+      <div id="skillsList">
+        <div style={{
+          padding: '2rem',
+          textAlign: 'center',
+          color: 'var(--text-muted)'
+        }}>
+          No skills installed yet. Use the skill builder to create your first skill.
+        </div>
+      </div>
+    </div>
+
+    <div class="hud-panel" style={{ marginTop: '1rem' }}>
+      <div class="hud-label">
+        <Download size={12} style={{ color: 'var(--ultron-primary)' }} /> Import Skill
+      </div>
+      <input type="file" id="skillImport" accept=".json,.zip" style={{
+        display: 'none',
+        padding: '0.5rem',
+        border: '1px solid var(--border-secondary)',
+        borderRadius: '6px',
+        background: 'var(--bg-tertiary)',
+        color: 'var(--text-primary)'
+      }}>
+      <button class="orb-btn secondary" style={{ width: 'auto' }} onClick="document.getElementById('skillImport').click()">Browse</button>
+      <span class="text-xs text-muted" style={{ marginLeft: '0.5rem', color: 'var(--text-secondary)' }}>
+        .json or .zip format
+      </span>
+    </div>
+
+    <p class="text-xs text-muted" style={{ marginTop: '0.5rem', color: 'var(--text-secondary)' }}>
+      Skill packages follow the ULTRON skill format: <code>{ "name": "skill-name", "version": "1.0.0", "description": "...", "tools": ["tool1", "tool2"], "run": "async () => { ... }" }</code>
+    </p>
+  </section>
+
+  <!-- Wake Word Configuration -->
+  <section class="section">
+    <h2>Custom Wake Words</h2>
+    <p>Configure wake word engines (openWakeWord) for hands-free activation.</p>
+
+    <div class="hud-panel">
+      <div class="hud-label">
+        <MicButton size={12} style={{ color: 'var(--ultron-primary)' }} /> Wake Word Engine
+      </div>
+      <div style={{
+        display: 'grid',
+        grid-templateColumns: '1fr 1fr',
+        gap: '0.5rem',
+        marginTop: '0.5rem'
+      }}>
+        <div>
+          <span class="text-sm" style={{ color: 'var(--text-primary)' }}>Engine</span>
+          <select style={{
+            width: '100%',
+            padding: '0.5rem',
+            background: 'var(--bg-tertiary)',
+            border: '1px solid var(--border-secondary)',
+            borderRadius: '6px',
+            color: 'var(--text-primary)'
+          }}>
+            <option value="openwakeword">openWakeWord (default)</option>
+            <option value="vosk">Vosk</option>
+            <option value="sphinx">PocketSphinx</option>
+          </select>
+        </div>
+        <div>
+          <span class="text-sm" style={{ color: 'var(--text-primary)' }}>Model</span>
+          <select style={{
+            width: '100%',
+            padding: '0.5rem',
+            background: 'var(--bg-tertiary)',
+            border: '1px solid var(--border-secondary)',
+            borderRadius: '6px',
+            color: 'var(--text-primary)'
+          }}>
+            <option value="default">Default model</option>
+            <option value="small">Small (fast, ~90% savings)</option>
+            <option value="medium">Medium (balanced)</option>
+            <option value="large">Large (high accuracy)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="hud-panel" style={{ marginTop: '1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-primary)' }}>
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          marginBottom: '0.5rem'
+        }}>
+          <span class="text-sm" style={{ color: 'var(--text-primary)' }}> sensitivity</span>
+          <input type="range" min="0.5" max="1" step="0.1" value="0.7"
+            style={{
+              width: '60%',
+              accentColor: 'var(--ultron-primary)'
+            }} />
+          <span class="text-sm" style={{ color: 'var(--text-secondary)' }}>0.7</span>
+        </div>
+        <button class="orb-btn secondary" style={{
+          padding: '0.5rem 1rem',
+          fontSize: '0.75rem'
+        }}>
+          Test Wake Word
+        </button>
+      </div>
+    </div>
+
+    <p class="text-xs text-muted" style={{ marginTop: '0.5rem', color: 'var(--text-secondary)' }}>
+      Wake words are configured per-session and stored locally. The openWakeWord engine provides ~90% token savings by reducing unnecessary LLM calls.
+    </p>
+  </section>
+
+  <!-- System Status -->
+  <section class="section" style={{ marginTop: '2rem' }}>
+    <h2>System Status</h2>
+    <div class="hud-panel">
+      <div class="hud-label">
+        <StatusDot size={12} status="healthy" /> Connection
+      </div>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.5rem',
+        marginTop: '0.25rem'
+      }}>
+        <span class="text-xs" style={{ color: 'var(--text-secondary)' }}>Backend:</span>
+        <span class="text-xs" id="backendStatus" style={{ color: 'var(--text-muted)' }}>Checking…</span>
+      </div>
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '0.5rem',
+        marginTop: '0.25rem'
+      }}>
+        <span class="text-xs" style={{ color: 'var(--text-secondary)' }}>Memory:</span>
+        <span class="text-xs" id="memoryStatus" style={{ color: 'var(--text-muted)' }}>Not configured</span>
+      </div>
+    </div>
+  </section>
+
+  <script>
+    // Theme management
+    const presetThemes = {
+      'ultron-red': {
+        primary: '#ff1a1a',
+        secondary: '#cc0000',
+        accent: '#ff6600',
+        bgPrimary: '#0a0000',
+        bgSecondary: '#120000'
+      },
+      'ultron-blue': {
+        primary: '#0066ff',
+        secondary: '#0044cc',
+        accent: '#0099ff',
+        bgPrimary: '#05051a',
+        bgSecondary: '#0a0a25'
+      },
+      'ultron-green': {
+        primary: '#00ff88',
+        secondary: '#00cc66',
+        accent: '#66ff33',
+        bgPrimary: '#0a1a0d',
+        bgSecondary: '#122515'
+      }
+    };
+
+    // Apply theme function
+    function applyTheme(themeName) {
+      const preset = presetThemes[themeName];
+      if (preset) {
+        document.documentElement.style.setProperty('--ultron-primary', preset.primary);
+        document.documentElement.style.setProperty('--ultron-secondary', preset.secondary);
+        document.documentElement.style.setProperty('--ultron-accent', preset.accent);
+        document.documentElement.style.setProperty('--bg-primary', preset.bgPrimary);
+        document.documentElement.style.setProperty('--bg-secondary', preset.bgSecondary);
+      }
+    }
+
+    // Theme button handlers
+    document.querySelectorAll('.theme-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        applyTheme(btn.dataset.theme);
+      });
+    });
+
+    // Color picker handler
+    const colorInput = document.getElementById('customColorInput');
+    colorInput.addEventListener('input', (e) => {
+      document.documentElement.style.setProperty('--ultron-primary', e.target.value);
+    });
+
+    // Initialize default theme
+    applyTheme('ultron-red');
+
+    // Energy dashboard mock data
+    function updateEnergyStats() {
+      const stats = {
+        totalEnergy: (Math.random() * 50 + 10).toFixed(1),
+        energyPerToken: (Math.random() * 0.01 + 0.003).toFixed(3),
+        avgPower: (Math.random() * 100 + 20).toFixed(1),
+        totalRequests: Math.floor(Math.random() * 1000),
+        tokensProcessed: Math.floor(Math.random() * 5000),
+        thermalStatus: ['Cool', 'Warm', 'Hot'][Math.floor(Math.random() * 3)]
+      };
+
+      document.getElementById('totalEnergy').textContent = stats.totalEnergy;
+      document.getElementById('energyPerToken').textContent = stats.energyPerToken;
+      document.getElementById('avgPower').textContent = stats.avgPower;
+      document.getElementById('totalRequests').textContent = stats.totalRequests;
+      document.getElementById('tokensProcessed').textContent = stats.tokensProcessed;
+      document.getElementById('thermalStatus').textContent = stats.thermalStatus;
+    }
+
+    // Initialize energy stats
+    updateEnergyStats();
+    setInterval(updateEnergyStats, 3000);
+
+    // Skill marketplace mock
+    const skills = [
+      { name: 'email_triage', version: '1.0.0', description: 'Auto-triage and file emails' },
+      { name: 'calendar_sync', version: '0.9.0', description: 'Sync calendars across platforms' },
+      { name: 'code_review', version: '2.1.0', description: 'Automated code review assistant' }
+    ];
+
+    function renderSkills() {
+      const skillsList = document.getElementById('skillsList');
+      if (skills.length === 0) {
+        skillsList.innerHTML = '<div style="padding: 2rem; text-align: center; color: var(--text-muted)">No skills installed yet. Use the skill builder to create your first skill.</div>';
+        return;
+      }
+
+      skillsList.innerHTML = skills.map(skill => `
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--border-secondary);">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <span class="text-sm" style={{ color: 'var(--text-primary)' }}>{skill.name}</span>
+            <span class="badge badge-primary" style={{ fontSize: '0.6rem', padding: '0.2rem 0.4rem' }}>v{skill.version}</span>
+          </div>
+          <span class="text-xs" style={{ color: 'var(--text-secondary)' }}>{skill.description}</span>
+        </div>
+      `).join('');
+    }
+
+    renderSkills();
+
+    // Wake word test button
+    document.querySelectorAll('.orb-btn')[0].addEventListener('click', () => {
+      alert('Wake word testing would initialize the openWakeWord engine with the selected configuration.');
+    });
+  </script>
+</body>
+</html>

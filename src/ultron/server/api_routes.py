@@ -1303,6 +1303,8 @@ def include_all_routes(app) -> None:
     from ultron.server.approval_routes import (
         router as approval_router,  # noqa: PLC0415
     )
+    from ultron.server.wake_word_routes import router as wake_word_router  # noqa: PLC0415
+    from ultron.server.skills_marketplace_routes import router as skills_marketplace_router  # noqa: PLC0415
 
     app.include_router(approval_router)
     app.include_router(agents_router)
@@ -1318,6 +1320,8 @@ def include_all_routes(app) -> None:
     app.include_router(speech_router)
     app.include_router(feedback_router)
     app.include_router(optimize_router)
+    app.include_router(wake_word_router)
+    app.include_router(skills_marketplace_router)
 
     # Agent Manager routes (if available)
     try:

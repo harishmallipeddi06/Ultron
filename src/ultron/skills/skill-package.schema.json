@@ -1,0 +1,104 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Ultron Skill Package",
+  "type": "object",
+  "description": "A packaged ULTRON skill with metadata, tools, and test suite.",
+  "required": ["name", "version", "description", "tools", "run"],
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Unique skill identifier (kebab-case recommended)"
+    },
+    "version": {
+      "type": "string",
+      "description": "Semantic version following semver (e.g., 1.0.0)"
+    },
+    "description": {
+      "type": "string",
+      "description": "Human-readable description of what the skill does"
+    },
+    "triggerPhrases": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Phrase patterns that activate this skill",
+      "default": []
+    },
+    "tools": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Tool names required by this skill",
+      "minItems": 1
+    },
+    "run": {
+      "type": "string",
+      "description": "JavaScript function body as string, the skill's main entry point",
+      "pattern": "^async\\s*\\(\\)\\s*=>\\s*\\{",
+      "errorMessage": "run must be an async arrow function"
+    },
+    "testFile": {
+      "type": "string",
+      "description": "Path to the generated test file (relative to skill root)",
+      "pattern": "^tests/.+\\.tsx?$"
+    },
+    "confidence": {
+      "type": "number",
+      "description": "Auto-discovery confidence score (0-1)",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0.5
+    },
+    "frequency": {
+      "type": "number",
+      "description": "How often this pattern was observed in user history",
+      "minimum": 0,
+      "maximum": 1,
+      "default": 0
+    },
+    "requiresApproval": {
+      "type": "boolean",
+      "description": "Whether user approval is needed before installation",
+      "default": false
+    },
+    "category": {
+      "type": "string",
+      "enum": ["productivity", "automation", "development", "analysis", "creative", "system", "custom"],
+      "description": "Skill category for marketplace browsing"
+    },
+    "estimatedSavings": {
+      "type": "object",
+      "properties": {
+        "dollarSavings": { "type": "number", "description": "Estimated monthly dollar savings" },
+        "energyWhSavings": { "type": "number", "description": "Estimated monthly energy savings in watt-hours" },
+        "tokenSavingsPct": { "type": "number", "description": "Estimated token usage reduction percentage" }
+      },
+      "required": ["dollarSavings", "energyWhSavings", "tokenSavingsPct"]
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": { "type": "any" },
+      "description": "Additional metadata (author, labels, etc.)"
+    }
+  },
+  "example": {
+    "name": "email_triage",
+    "version": "1.0.0",
+    "description": "Auto-triage and file emails based on content and sender",
+    "triggerPhrases": ["check my email", "sort emails", "triage inbox"],
+    "tools": ["email_read", "email_write"],
+    "run": "async () => { /* skill implementation */ }",
+    "testFile": "tests/email_triage.test.tsx",
+    "confidence": 0.92,
+    "frequency": 0.85,
+    "requiresApproval": true,
+    "category": "productivity",
+    "estimatedSavings": {
+      "dollarSavings": 50.0,
+      "energyWhSavings": 150.0,
+      "tokenSavingsPct": 85
+    },
+    "metadata": {
+      "author": "auto-discovered",
+      "labels": ["email", "productivity", "automation"]
+    }
+  }
+}

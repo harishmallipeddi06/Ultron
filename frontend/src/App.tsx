@@ -18,6 +18,8 @@ import { OptInModal } from './components/OptInModal';
 import { UpdateChecker } from './components/Desktop/UpdateChecker';
 import { track, hashId } from './lib/analytics';
 import { offerAnalyticsChoice } from './lib/analytics-invitation';
+import { MarketplacePage } from './pages/MarketplacePage';
+import { ConversationHistoryPage } from './pages/ConversationHistoryPage';
 
 export default function App() {
   const [setupDone, setSetupDone] = useState(!isTauri());
@@ -204,6 +206,8 @@ export default function App() {
         </Route>
         {/* Full-screen, outside the sidebar layout. */}
         <Route path="ultron" element={<UltronPage />} />
+        <Route path="marketplace" element={<MarketplacePage />} />
+          <Route path="conversation-history" element={<ConversationHistoryPage />} />
       </Routes>
       <Toaster position="bottom-right" />
       {commandPaletteOpen && <CommandPalette />}

@@ -38,6 +38,9 @@ import {
   type MemoryStats,
 } from '../lib/api';
 import { isAutoUpdateDisabled, setAutoUpdateDisabled } from '../components/Desktop/UpdateChecker';
+import { OrbThemeGallery } from '../components/OrbThemeGallery';
+import { WakeWordEnrollment } from '../components/WakeWordEnrollment';
+import type { OrbTheme } from '../lib/orbThemes';
 
 const CLOUD_KEY_STATUS_CHANGED = 'openjarvis-cloud-key-status-changed';
 
@@ -287,6 +290,14 @@ const themeOptions: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
   { value: 'system', label: 'System', icon: Monitor },
 ];
 
+// Phase 4: Orb theme options
+const orbThemeOptions = [
+  { value: 'ultron-red', label: 'Ultron Red' },
+  { value: 'ultron-blue', label: 'Ultron Blue' },
+  { value: 'ultron-green', label: 'Ultron Green' },
+  { value: 'custom', label: 'Custom' },
+] as const;
+
 export function SettingsPage() {
   const settings = useAppStore((s) => s.settings);
   const timeZones = useMemo(listTimeZones, []);
@@ -312,6 +323,7 @@ export function SettingsPage() {
 
   const [autoUpdateEnabled, setAutoUpdateEnabled] = useState(() => !isAutoUpdateDisabled());
   const [updateCheckState, setUpdateCheckState] = useState<'idle' | 'checking' | 'available' | 'latest'>('idle');
+  const [showConversationHUD, setShowConversationHUD] = useState(true);
 
   const handleAutoUpdateToggle = useCallback((enabled: boolean) => {
     setAutoUpdateEnabled(enabled);
@@ -456,6 +468,7 @@ export function SettingsPage() {
   };
 
   const [confirmClear, setConfirmClear] = useState(false);
+  const [showWakeWordEnrollment, setShowWakeWordEnrollment] = useState(false);
   const handleClear = () => {
     if (!confirmClear) {
       setConfirmClear(true);
@@ -533,6 +546,65 @@ export function SettingsPage() {
                 })}
               </div>
             </SettingRow>
+            {/* Phase 4: Orb Theme */}
+            <SettingRow label="Orb Theme" description="Customize the neural orb appearance">
+              <div className="flex gap-1 p-0.5 rounded-lg" style={{ background: 'var(--color-bg-secondary)' }}>
+                {orbThemeOptions.map((opt) => {
+                  const isActive = settings.orbTheme === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      onClick={() => {
+                        updateSettings({ orbTheme: opt.value });
+                        showSaved();
+                      }}
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer"
+                      style={{
+                        background: isActive ? 'var(--color-surface)' : 'transparent',
+                        color: isActive ? 'var(--color-text)' : 'var(--color-text-tertiary)',
+                        boxShadow: isActive ? 'var(--shadow-sm)' : 'none',
+                      }}
+                    >
+                      <Palette size={14} />
+                      {opt.label}
+                    </button>
+                  );
+                })}
+                {settings.orbTheme === 'custom' && (
+                  <input
+                    type="color"
+                    value={settings.orbCustomPrimary}
+                    onChange={(e) => {
+                      updateSettings({ orbCustomPrimary: e.target.value });
+                      showSaved();
+                    }}
+                    className="theme-input"
+                    style={{
+                      background: 'var(--color-bg-secondary)',
+                      color: 'var(--color-text)',
+                      border: '1px solid var(--color-border)',
+                    }}
+                  />
+                )}
+              </div>
+            </SettingRow>
+
+            {/* Community Theme Gallery */}
+            <SettingRow label="Browse Themes" description="Discover and apply community-created themes">
+              <OrbThemeGallery
+                onApplyTheme={(theme) => {
+                  updateSettings({
+                    orbTheme: 'custom',
+                    orbCustomPrimary: theme.primary,
+                    orbCustomSecondary: theme.secondary,
+                    orbCustomAccent: theme.accent,
+                  });
+                  showSaved();
+                }}
+                officialOnly={false}
+              />
+            </SettingRow>
+
             <SettingRow label="Font size">
               <select
                 value={settings.fontSize}
@@ -1035,6 +1107,161 @@ export function SettingsPage() {
               </div>
             </div>
           </Section>
+          {/* Phase 4: Wake Words */}
+          <Section title="Wake Words">
+            <SettingRow label="Wake word engine" description="Engine for hands-free activation">
+              <div className="flex items-center gap-2">
+                <span className="text-sm" style={{ color: 'var(--color-text)' }}>Engine</span>
+                <select
+                  value={settings.wakeWordEngine}
+                  onChange={(e) => {
+                    updateSettings({ wakeWordEngine: e.target.value as any });
+                    showSaved();
+                  }}
+                  className="text-sm px-3 py-1.5 rounded-lg outline-none cursor-pointer"
+                  style={{
+                    background: 'var(--color-bg-secondary)',
+                    color: 'var(--color-text)',
+                    border: '1px solid var(--color-border)',
+                  }}
+                >
+                  <option value="openwakeword">openWakeWord (default)</option>
+                  <option value="vosk">Vosk</option>
+                  <option value="sphinx">PocketSphinx</option>
+                </select>
+              </div>
+            </SettingRow>
+            <SettingRow label="Sensitivity" description={settings.wakeWordSensitivity.toFixed(1)}>
+              <input
+                type="range"
+                min="0.5" max="1" step="0.1" value={settings.wakeWordSensitivity}
+                onChange={(e) => {
+                  const v = parseFloat(e.target.value);
+                  updateSettings({ wakeWordSensitivity: v });
+                  showSaved();
+                }}
+                className="w-32 cursor-pointer accent-[var(--color-accent)]"
+              />
+              <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>{settings.wakeWordSensitivity.toFixed(1)}</span>
+            </SettingRow>
+            <SettingRow label="Model" description="Wake word model size">
+              <select
+                value={settings.wakeWordModel}
+                onChange={(e) => {
+                  updateSettings({ wakeWordModel: e.target.value as any });
+                  showSaved();
+                }}
+                className="text-sm px-3 py-1.5 rounded-lg outline-none cursor-pointer"
+                style={{
+                  background: 'var(--color-bg-secondary)',
+                  color: 'var(--color-text)',
+                  border: '1px solid var(--color-border)',
+                }}
+              >
+                <option value="default">Default</option>
+                <option value="small">Small (fast, ~90% savings)</option>
+                <option value="medium">Medium (balanced)</option>
+                <option value="large">Large (high accuracy)</option>
+              </select>
+            </SettingRow>
+            <SettingRow label="Status">
+              <div className="flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full" style={{
+                  background: settings.wakeWordEngine === 'openwakeword' ? 'var(--color-success)' : 'var(--color-text-tertiary)',
+                }} />
+                <span className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                  {settings.wakeWordEngine === 'openwakeword' ? 'Active' : 'Disabled'}
+                </span>
+              </div>
+            </SettingRow>
+            <SettingRow label="Custom Model" description="Train a personalized wake word with your voice">
+              <button
+                onClick={() => setShowWakeWordEnrollment(true)}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer"
+                style={{ background: 'var(--color-accent)', color: 'white', border: 'none' }}
+                onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.9')}
+                onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
+              >
+                <Mic size={12} /> Train Custom Wake Word
+              </button>
+            </SettingRow>
+          </Section>
+
+          {/* Wake Word Enrollment Modal */}
+          <WakeWordEnrollment
+            wakeWord="ultron"
+            isOpen={showWakeWordEnrollment}
+            onClose={() => setShowWakeWordEnrollment(false)}
+            onComplete={() => {
+              setShowWakeWordEnrollment(false);
+              showSaved();
+            }}
+          />
+
+          {/* Phase 4: HUD Preferences */}
+          <Section title="HUD Preferences">
+            <SettingRow label="Energy HUD" description="Show real-time energy monitoring dashboard">
+              <button
+                onClick={() => {
+                  updateSettings({ showEnergyHUD: !settings.showEnergyHUD });
+                  showSaved();
+                }}
+                className="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
+                style={{
+                  background: settings.showEnergyHUD ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',
+                }}
+              >
+                <span
+                  className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform bg-white"
+                  style={{
+                    transform: settings.showEnergyHUD ? 'translateX(20px)' : 'translateX(0)',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                  }}
+                />
+              </button>
+            </SettingRow>
+            <SettingRow label="Skill badges" description="Show badges on installed skills in the UI">
+              <button
+                onClick={() => {
+                  updateSettings({ showSkillBadge: !settings.showSkillBadge });
+                  showSaved();
+                }}
+                className="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
+                style={{
+                  background: settings.showSkillBadge ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',
+                }}
+              >
+                <span
+                  className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform bg-white"
+                  style={{
+                    transform: settings.showSkillBadge ? 'translateX(20px)' : 'translateX(0)',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                  }}
+                />
+              </button>
+            </SettingRow>
+              <SettingRow label="Conversation HUD" description="Show conversation history in the dashboard">
+                <button
+                  onClick={() => {
+                    updateSettings({ showConversationHUD: !settings.showConversationHUD });
+                    showSaved();
+                  }}
+                  className="relative w-11 h-6 rounded-full transition-colors cursor-pointer"
+                  style={{
+                    background: settings.showConversationHUD ? 'var(--color-accent)' : 'var(--color-bg-tertiary)',
+                  }}
+                >
+                  <span
+                    className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full transition-transform bg-white"
+                    style={{
+                      transform: settings.showConversationHUD ? 'translateX(20px)' : 'translateX(0)',
+                      boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                    }}
+                  />
+                </button>
+              </SettingRow>
+          </Section>
+
         </div>
       </div>
     </div>

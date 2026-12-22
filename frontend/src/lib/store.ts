@@ -93,6 +93,8 @@ function saveConversations(store: ConversationStore): void {
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 
+export type OrbTheme = 'ultron-red' | 'ultron-blue' | 'ultron-green' | 'custom';
+
 interface Settings {
   theme: ThemeMode;
   apiUrl: string;
@@ -110,6 +112,21 @@ interface Settings {
   voiceAutoplay: boolean;
   // IANA time zone for dates in answers; '' = this device's zone.
   timeZone: string;
+  // Phase 4: Orb theme configuration
+  orbTheme: OrbTheme;
+  orbCustomPrimary: string;
+  orbCustomSecondary: string;
+  orbCustomAccent: string;
+  // Phase 4: Wake word configuration
+  wakeWordEngine: 'openwakeword' | 'vosk' | 'sphinx';
+  wakeWordSensitivity: number;
+  wakeWordModel: 'default' | 'small' | 'medium' | 'large';
+  wakeWordModelPath: string;
+  ttsEngine: 'edge' | 'kokoro' | 'system';
+  // Phase 4: HUD preferences
+  showEnergyHUD: boolean;
+  showSkillBadge: boolean;
+  showConversationHUD: boolean;
 }
 
 function loadSettings(): Settings {
@@ -126,6 +143,19 @@ function loadSettings(): Settings {
     voiceOutputEnabled: false,
     voiceAutoplay: false,
     timeZone: '',
+    // Phase 4 defaults
+    orbTheme: 'ultron-red',
+    orbCustomPrimary: '#ff1a1a',
+    orbCustomSecondary: '#cc0000',
+    orbCustomAccent: '#ff6600',
+    wakeWordEngine: 'openwakeword',
+    wakeWordSensitivity: 0.7,
+    wakeWordModel: 'default',
+    wakeWordModelPath: '',
+    ttsEngine: 'edge',
+    showEnergyHUD: true,
+    showSkillBadge: true,
+    showConversationHUD: true,
   };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);

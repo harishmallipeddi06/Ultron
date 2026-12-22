@@ -9,10 +9,11 @@ import { isBargeIn, isPastEcho, tooShortToJudge } from '../lib/echo';
 import { monthStats } from '../lib/supportStats';
 import { useSupporter } from '../lib/early';
 import { checkKey, saveKey } from '../lib/license';
-import { NeuralOrb } from '../lib/neuralOrb';
+import { NeuralOrb, hueAngle } from '../lib/neuralOrb';
 import { UltronTour, VOICE } from '../components/UltronTour';
 import { IN_APP, VisionMode, visionFrame } from '../components/VisionMode';
 import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
+import { useAppStore, type OrbTheme } from '../lib/store';
 
 /**
  * Ultron voice mode — a holographic HUD around a reactive core.
@@ -253,6 +254,50 @@ export function UltronPage() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [showSettings, setShowSettings] = useState(false);
+
+  // Subscribe to global orb theme settings from SettingsPage
+  const orbTheme = useAppStore((s) => s.settings.orbTheme);
+  const orbCustomPrimary = useAppStore((s) => s.settings.orbCustomPrimary);
+  const orbCustomSecondary = useAppStore((s) => s.settings.orbCustomSecondary);
+  const orbCustomAccent = useAppStore((s) => s.settings.orbCustomAccent);
+  const updateSettings = useAppStore((s) => s.updateSettings);
+  const [saved, setSaved] = useState(false);
+  const showSaved = () => { setSaved(true); setTimeout(() => setSaved(false), 1500); };
+
+  // Get the accent color from orb theme
+  const getOrbAccent = () => {
+    if (orbTheme === 'custom') return orbCustomPrimary;
+    const presets: Record<string, string> = {
+      'ultron-red': '#ff1a1a',
+      'ultron-blue': '#0066ff',
+      'ultron-green': '#00ff88',
+    };
+    return presets[orbTheme] || '#ff1a1a';
+  };
+
+  // Update orb custom primary from color picker
+  const setOrbCustomPrimary = (color: string) => {
+    updateSettings({ orbCustomPrimary: color });
+  };
+
+  // Orb theme options for the settings drawer (matching SettingsPage)
+  const orbThemeOptions: { value: OrbTheme; label: string }[] = [
+    { value: 'ultron-red', label: 'Ultron Red' },
+    { value: 'ultron-blue', label: 'Ultron Blue' },
+    { value: 'ultron-green', label: 'Ultron Green' },
+    { value: 'custom', label: 'Custom' },
+  ];
+
+  const getOrbThemeColor = (theme: string) => {
+    if (theme === 'custom') return orbCustomPrimary;
+    const presets: Record<string, string> = {
+      'ultron-red': '#ff1a1a',
+      'ultron-blue': '#0066ff',
+      'ultron-green': '#00ff88',
+    };
+    return presets[theme] || '#ff1a1a';
+  };
+
   // First run: the setup tour (step VOICE records the owner's voice). null = closed.
   const [tour, setTour] = useState<number | null>(() =>
     // The tour is about the PC (and records your voice in the browser): not on the phone.
@@ -1322,7 +1367,7 @@ export function UltronPage() {
           listen: tour ? tour.listen : p === 'listening' ? lvl : 0,
           sinceWake: tour ? tour.sinceWake : (t - o.wakeAt) / 1000,
           sinceDone: tour ? tour.sinceDone : (t - o.doneAt) / 1000,
-          accent: ACCENTS[settingsRef.current.accent].c,
+          accent: orbAccent,
         });
         return;
       }
@@ -1330,7 +1375,7 @@ export function UltronPage() {
       g.setTransform(dpr, 0, 0, dpr, 0, 0);
       g.clearRect(0, 0, size, size);
       const c = size / 2;
-      const col = ACCENTS[settingsRef.current.accent].c;
+      const col = orbAccent;
 
       // Ultron's mind: synapses fire on each change of state, with the voice, and nonstop while thinking
       if (p !== lastPhase) {
@@ -1356,7 +1401,8 @@ export function UltronPage() {
   }, [finishUtterance, startRecorder, stopRecorder, settings.orb]);
 
   // ------------------------------------------------------------------- view
-  const accent = ACCENTS[settings.accent].c;
+  const orbAccent = getOrbAccent();
+  const accent = orbAccent; // Use orb theme for both NeuralOrb and classic fallback
   const listening = (!!streamRef.current || phoneEarsRef.current) && phase !== 'idle';
   const statusText = {
     idle: 'Standby',
@@ -1773,16 +1819,37 @@ export function UltronPage() {
             <fieldset>
               <legend>Theme</legend>
               <div className="jv-swatches">
-                {(Object.keys(ACCENTS) as Accent[]).map((k) => (
+                {orbThemeOptions.map((opt) => (
                   <button
-                    key={k}
-                    className={settings.accent === k ? 'on' : ''}
-                    style={{ '--sw': ACCENTS[k].c } as React.CSSProperties}
-                    onClick={() => update({ accent: k })}
-                    aria-label={ACCENTS[k].label}
-                    aria-pressed={settings.accent === k}
+                    key={opt.value}
+                    className={orbTheme === opt.value ? 'on' : ''}
+                    style={{ '--sw': getOrbThemeColor(opt.value) } as React.CSSProperties}
+                    onClick={() => {
+                      updateSettings({ orbTheme: opt.value });
+                      showSaved();
+                    }}
+                    aria-label={opt.label}
+                    aria-pressed={orbTheme === opt.value}
                   />
                 ))}
+                {orbTheme === 'custom' && (
+                  <input
+                    type="color"
+                    value={orbCustomPrimary}
+                    onChange={(e) => {
+                      setOrbCustomPrimary(e.target.value);
+                      updateSettings({ orbCustomPrimary: e.target.value });
+                      showSaved();
+                    }}
+                    style={{
+                      width: 32,
+                      height: 32,
+                      border: 'none',
+                      borderRadius: 4,
+                      cursor: 'pointer',
+                    }}
+                  />
+                )}
               </div>
             </fieldset>
 
