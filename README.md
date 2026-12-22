@@ -395,8 +395,6 @@ ULTRON is free and always will be. A ⭐ on GitHub helps others find it; a coffe
 
 </div>
 
-> **Note:** Using UPI QR for both. Update `assets/donate-upi.jpeg` when ready.
-
 ### Early Access for Supporters
 
 New features reach supporters first, then free for everyone ~6 weeks later. Nothing working today will ever be locked.
