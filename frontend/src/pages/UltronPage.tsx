@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useNavigate } from 'react-router';
-import { ChevronDown, Crosshair, Eye, History, Mic, MicOff, Send, Settings2, Square, X } from 'lucide-react';
+import { ChevronDown, Crosshair, Eye, History, Mic, MicOff, Send, Settings2, Square, X, MessageSquare, Bell, Zap, GitBranch, Code, Layers } from 'lucide-react';
 import { authHeaders, synthesizeSpeech, transcribeAudio } from '../lib/api';
 import { checkLink, fetchHistory, hub, isSynced, listenOnce, loadLink, logTurn, onPhone, saveLink, speakNative, stopNative, type PhoneLink } from '../lib/phone';
 import { drawSphere, fire, makeMesh } from '../lib/neuralSphere';
@@ -14,6 +14,9 @@ import { UltronTour, VOICE } from '../components/UltronTour';
 import { IN_APP, VisionMode, visionFrame } from '../components/VisionMode';
 import { OrbParams, demoFrame, resolveOrbState, splitStatusFrames, type Effort, type OrbEvent, type OrbState } from '../lib/orbStates';
 import { useAppStore, type OrbTheme } from '../lib/store';
+import { PushNotificationsSettings } from '../components/PushNotifications';
+import { SkillBuilder } from '../components/SkillBuilder';
+import { WorldModelViz } from '../components/WorldModelViz';
 
 /**
  * Ultron voice mode — a holographic HUD around a reactive core.
@@ -254,6 +257,8 @@ export function UltronPage() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const [showSettings, setShowSettings] = useState(false);
+  const [showSkillBuilder, setShowSkillBuilder] = useState(false);
+  const [showWorldModelViz, setShowWorldModelViz] = useState(false);
 
   // Subscribe to global orb theme settings from SettingsPage
   const orbTheme = useAppStore((s) => s.settings.orbTheme);
@@ -564,6 +569,13 @@ export function UltronPage() {
     try { localStorage.setItem('ultron.folded', JSON.stringify(next)); } catch { /* not saved */ }
     return next;
   });
+
+  // Conversation history from store
+  const conversations = useAppStore((s) => s.conversations);
+  const activeId = useAppStore((s) => s.activeId);
+  const selectConversation = useAppStore((s) => s.selectConversation);
+  const deleteConversation = useAppStore((s) => s.deleteConversation);
+  const createConversation = useAppStore((s) => s.createConversation);
 
   const go = useCallback((p: Phase) => {
     phaseRef.current = p;
@@ -1634,6 +1646,59 @@ export function UltronPage() {
           </div>
         </aside>
 
+        {/* Conversation History Panel */}
+        <aside className={`jv-panel jv-history ${folded.history ? 'jv-folded' : ''}`} aria-label="Conversation history">
+          <button className="jv-fold" onClick={() => fold('history')} aria-expanded={!folded.history}>
+            <h2>History</h2>
+            {folded.history && <span className="jv-sum">{conversations.length} chats</span>}
+            <ChevronDown className="jv-chev" size={16} aria-hidden />
+          </button>
+          <div className="jv-body" inert={folded.history}>
+            <div>
+              <div className="jv-meters">
+                <Meter label="Chats" pct={Math.min(100, conversations.length * 10)} value={`${conversations.length}`} />
+                <Meter label="Active" pct={activeId ? 100 : 0} value={activeId ? 'Yes' : 'No'} />
+              </div>
+              {conversations.length === 0 ? (
+                <p className="jv-hint" style={{ marginTop: 12 }}>No conversations yet. Start a new chat.</p>
+              ) : (
+                <ol className="jv-feed">
+                  {conversations.slice(0, 10).map((c) => (
+                    <li key={c.id} className={activeId === c.id ? 'jv-active' : ''}>
+                      <button
+                        className="jv-hist-btn"
+                        onClick={() => selectConversation(c.id)}
+                        title={c.title}
+                        aria-pressed={activeId === c.id}
+                      >
+                        <MessageSquare size={14} aria-hidden />
+                        <span className="jv-hist-title">{c.title || 'Untitled'}</span>
+                        <time className="jv-hist-time">{new Date(c.updatedAt).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}</time>
+                      </button>
+                      <button
+                        className="jv-hist-del"
+                        onClick={(e) => { e.stopPropagation(); deleteConversation(c.id); }}
+                        aria-label="Delete conversation"
+                        title="Delete"
+                      >
+                        <X size={12} />
+                      </button>
+                    </li>
+                  ))}
+                  {conversations.length > 10 && (
+                    <li className="jv-hint" style={{ gridColumn: '1/-1', textAlign: 'center', paddingTop: 8 }}>
+                      +{conversations.length - 10} more
+                    </li>
+                  )}
+                </ol>
+              )}
+              <button className="jv-reset" style={{ marginTop: 12, width: '100%' }} onClick={() => { const id = createConversation(); selectConversation(id); }}>
+                + New conversation
+              </button>
+            </div>
+          </div>
+        </aside>
+
         {stats?.test && (stats.test.state === 'running' || Date.now() / 1000 - (stats.test.end ?? 0) < 3600) && (
           <aside className={`jv-panel jv-test ${folded.test ? 'jv-folded' : ''}`} aria-label="Self test">
             <button className="jv-fold" onClick={() => fold('test')} aria-expanded={!folded.test}>
@@ -1991,6 +2056,32 @@ export function UltronPage() {
                 Reset my voice and start fresh
               </button>
             </fieldset>
+
+            <fieldset>
+              <legend>Push Notifications</legend>
+              <PushNotificationsSettings />
+            </fieldset>
+
+            <fieldset>
+              <legend>Skill Builder</legend>
+              <p className="jv-hint" style={{ marginBottom: 8 }}>
+                Visual flow editor for creating custom skills. Drag nodes, connect ports, and export as a signed package.
+              </p>
+              <button className="jv-reset" onClick={() => { setShowSettings(false); setShowSkillBuilder(true); }}>
+                Open Skill Builder
+              </button>
+            </fieldset>
+
+            <fieldset>
+              <legend>World Model Visualization</legend>
+              <p className="jv-hint" style={{ marginBottom: 8 }}>
+                Real-time perception → prediction graph. See what Ultron senses, predicts, and plans.
+              </p>
+              <button className="jv-reset" onClick={() => { setShowSettings(false); setShowWorldModelViz(true); }}>
+                Open World Model Viz
+              </button>
+            </fieldset>
+
             <fieldset>
               <legend>Owner lock</legend>
               <label className="jv-check">
@@ -2098,6 +2189,40 @@ export function UltronPage() {
             <button className="jv-reset" onClick={() => (setShowSettings(false), setSupport(true))}>
               Support Ultron ♥
             </button>
+          </aside>
+        </div>
+      )}
+
+      {/* Skill Builder Modal */}
+      {showSkillBuilder && (
+        <div className="jv-scrim" onClick={() => setShowSkillBuilder(false)}>
+          <aside className="jv-drawer" style={{ width: 'min(900px, 95%)', height: '90%', maxHeight: '90%' }} role="dialog" aria-label="Skill Builder" onClick={(e) => e.stopPropagation()}>
+            <div className="jv-drawer-head">
+              <h2>Skill Builder</h2>
+              <button className="jv-icon" onClick={() => setShowSkillBuilder(false)} aria-label="Close Skill Builder">
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ flex: 1, overflow: 'hidden' }}>
+              <SkillBuilder onClose={() => setShowSkillBuilder(false)} onSave={(flow) => { console.log('Skill saved:', flow); setShowSkillBuilder(false); }} />
+            </div>
+          </aside>
+        </div>
+      )}
+
+      {/* World Model Visualization Modal */}
+      {showWorldModelViz && (
+        <div className="jv-scrim" onClick={() => setShowWorldModelViz(false)}>
+          <aside className="jv-drawer" style={{ width: 'min(900px, 95%)', height: '90%', maxHeight: '90%' }} role="dialog" aria-label="World Model Visualization" onClick={(e) => e.stopPropagation()}>
+            <div className="jv-drawer-head">
+              <h2>World Model Visualization</h2>
+              <button className="jv-icon" onClick={() => setShowWorldModelViz(false)} aria-label="Close World Model Viz">
+                <X size={18} />
+              </button>
+            </div>
+            <div style={{ flex: 1, overflow: 'hidden' }}>
+              <WorldModelViz isOpen={showWorldModelViz} onClose={() => setShowWorldModelViz(false)} />
+            </div>
           </aside>
         </div>
       )}
@@ -2405,6 +2530,17 @@ const CSS = `
 .jv-voice-rec{width:100%;color:var(--acc);animation:jv-blink 1s infinite}
 .jv-voice-actions{display:flex;gap:10px}
 .jv-voice-status{min-height:1.5em;color:var(--text)!important}
+
+.jv-history{flex:none}
+.jv-feed{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.jv-feed li{flex:none;display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;animation:jv-fade .35s ease;background:color-mix(in srgb,var(--acc) 4%,transparent)}
+.jv-feed li.jv-active{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.jv-hist-btn{display:flex;align-items:center;gap:8px;width:100%;padding:0;border:0;background:none;color:var(--text);font:inherit;text-align:left;cursor:pointer}
+.jv-hist-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;line-height:1.4}
+.jv-hist-time{flex:none;font:10px/1 "Cascadia Mono",Consolas,monospace;color:var(--muted);white-space:nowrap}
+.jv-hist-del{display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--muted);cursor:pointer;transition:all .2s}
+.jv-hist-del:hover{background:var(--acc);border-color:var(--acc);color:#001018}
+
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 @keyframes jv-rot{to{transform:rotate(360deg)}}
 @keyframes jv-blink{50%{opacity:.35}}
